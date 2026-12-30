@@ -1,7 +1,7 @@
 {
   "name": "Kill Web",
   "short_name": "Kill Web",
-  "description": "An unofficial fan-made command game. Find, identify and engage across nine missions on the fictional Kestrel Coast.",
+  "description": "An unofficial fan-made command game. Nine campaign missions on the fictional Kestrel Coast and four space missions.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

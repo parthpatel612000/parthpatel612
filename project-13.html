@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kill Web and Autonomous Systems CAD Studies - Parth Patel</title>
-    <meta name="description" content="Kill Web, a browser command game with nine missions and five pace levels, plus three CAD assemblies and two isometric anatomy figures. Unofficial fan project, not affiliated with Anduril Industries.">
+    <meta name="description" content="Kill Web, a browser command game with nine campaign missions, four space missions and five pace levels, plus three CAD assemblies and two isometric anatomy figures. Unofficial fan project, not affiliated with Anduril Industries.">
     <link rel="stylesheet" href="styles.css">
     <style>
         .kw-stage { position: relative; }
@@ -78,13 +78,38 @@
     </div>
 
     <div class="slide fade">
+        <img src="images/killweb-laser.jpg" alt="Kill Web mission 5 with a truck-mounted laser burning a drone north of the port" loading="lazy">
+        <div class="caption">Mission 5: a Sunbird laser on the lead drone</div>
+    </div>
+
+    <div class="slide fade">
         <img src="images/killweb-terrain.jpg" alt="Close view of generated mission terrain with friendly assets">
         <div class="caption">Generated 48 x 38 km mission terrain</div>
     </div>
 
     <div class="slide fade">
-        <img src="images/killweb-campaign.jpg" alt="Kill Web campaign map with nine mission pins">
-        <div class="caption">Campaign map: nine missions</div>
+        <img src="images/killweb-campaign.jpg" alt="Kill Web campaign map with the Systems list open">
+        <div class="caption">Campaign map: pick which systems deploy</div>
+    </div>
+
+    <div class="slide fade">
+        <img src="images/killweb-space.jpg" alt="Kill Web Space tab with a globe and four mission markers" loading="lazy">
+        <div class="caption">Space tab: four hands-on missions</div>
+    </div>
+
+    <div class="slide fade">
+        <img src="images/killweb-liftoff.jpg" alt="A rocket climbing off a green coast while a laser clears its path" loading="lazy">
+        <div class="caption">Liftoff: clearing the ascent corridor</div>
+    </div>
+
+    <div class="slide fade">
+        <img src="images/killweb-clean-sweep.jpg" alt="A crewed space station over the ocean with a dead satellite drifting toward it" loading="lazy">
+        <div class="caption">Clean Sweep: debris on course for the station</div>
+    </div>
+
+    <div class="slide fade">
+        <img src="images/killweb-lifeline.jpg" alt="A docking view of a tumbling freighter above the planet" loading="lazy">
+        <div class="caption">Lifeline: closing on a spinning freighter</div>
     </div>
 
     <div class="slide fade">
@@ -126,6 +151,11 @@
     <span class="dot" onclick="currentSlide(7)"></span>
     <span class="dot" onclick="currentSlide(8)"></span>
     <span class="dot" onclick="currentSlide(9)"></span>
+    <span class="dot" onclick="currentSlide(10)"></span>
+    <span class="dot" onclick="currentSlide(11)"></span>
+    <span class="dot" onclick="currentSlide(12)"></span>
+    <span class="dot" onclick="currentSlide(13)"></span>
+    <span class="dot" onclick="currentSlide(14)"></span>
 </div>
 
         <!-- Slideshow JavaScript -->
@@ -181,7 +211,7 @@ function autoSlide() {
         <div class="project-detail-content">
             <section class="project-section">
                 <h2>Overview</h2>
-                <p>Kill Web is a real-time command game that runs in the browser. The player finds every track, identifies it, then pairs the right shooter, because nothing fires until a track is identified. It has nine missions on the fictional Kestrel Coast and five pace levels that speed the enemy up faster than the player. The same project documents three CAD assemblies modeled in Python, which you can orbit below in an exterior-only 3D viewer, and two interactive isometric anatomy figures. Every game value is fictional, and the published CAD shows exterior shape only.</p>
+                <p>Kill Web is a real-time command game that runs in the browser. The player finds every track, identifies it, then pairs the right shooter, because nothing fires until a track is identified. It has nine campaign missions on the fictional Kestrel Coast, five pace levels that speed the enemy up faster than the player, and a Space tab with four hands-on missions about launches, relay networks, debris recovery and crew rescue. The same project documents three CAD assemblies modeled in Python, which you can orbit below in an exterior-only 3D viewer, and two interactive isometric anatomy figures. Every game value is fictional, and the published CAD shows exterior shape only.</p>
             </section>
         </div>
 
@@ -197,14 +227,26 @@ function autoSlide() {
                 <a href="killweb/" class="project-detail-button" id="kwFull" target="_blank" rel="noopener">Play full size</a>
                 <span class="kw-addr" id="kwAddr">parth-patel.me/killweb</span>
             </div>
-            <p class="kw-hint">Plays in landscape with mouse, trackpad or touch. Right-click a hostile to engage (long-press on touch), N skips to the next raid, Space pauses. On a phone or tablet, Play opens the full-size game, which goes full screen on your first tap; iPhone Safari can't do that for web pages, so there Install app on the title screen adds it to the Home Screen instead. Progress saves in your browser.</p>
+            <p class="kw-hint">Plays in landscape with mouse, trackpad or touch. Right-click a hostile to engage (long-press on touch), N skips to the next raid, Space pauses. The Systems list on the campaign map picks what deploys, and the Space tab is at the top. On a phone or tablet, Play opens the full-size game, which goes full screen on your first tap; iPhone Safari can't do that for web pages, so there Install app on the title screen adds it to the Home Screen instead. Progress saves in your browser.</p>
         </div>
 
         <div class="project-detail-content">
             <section class="project-section">
                 <h2>How the Game Works</h2>
-                <p>The simulation advances in fixed 0.25 s steps and never touches the DOM or WebGL, so the same code drives the browser game and a headless Node test harness. The client is 6,212 lines of JavaScript in 10 ES modules with no framework or build step. three.js renders each mission's 48 x 38 km map as a 640 x 507 height mesh under a 4,096 x 3,243 ground texture, with 1,491 to 6,377 instanced buildings per mission, all generated from the simulation's own terrain functions. Sound is synthesized at runtime, so the whole game is a 78-file, 36.8 MB static site.</p>
-                <p>Pace replaces unlock grinding: the full arsenal is available from mission 1, and at the top level raids arrive 1.75 times as often and fly 1.45 times as fast while friendly deployment speeds up by 1.4. A scripted commander plays every mission headless at every pace with 10 fixed seeds; the latest 450-run sweep wins 92.7% overall (87.8% to 98.9% by pace), and median mission time falls from 36 to 22 game minutes between the first and fifth pace levels. The harness caught design faults before players did, including a convoy mission that got easier at higher pace.</p>
+                <p>The simulation advances in fixed 0.25 s steps and never touches the DOM or WebGL, so the same code drives the browser game and a headless Node test harness. The client is 8,167 lines of JavaScript in 30 ES modules with no framework or build step. three.js renders each mission's 48 x 38 km map as a 640 x 507 height mesh under a 4,096 x 3,243 ground texture, with 1,491 to 6,377 instanced buildings per mission, all generated from the simulation's own terrain functions. Sound is synthesized at runtime, so the whole game is a 111-file, 43.1 MB static site.</p>
+                <p>Before a mission, a Systems list sets which of the 15 campaign systems deploy: everything, a chosen few, or the command node alone. The newest is Sunbird, a truck-mounted laser that burns down small drones and runs on charge instead of rounds.</p>
+                <p>Pace replaces unlock grinding: the full arsenal is available from mission 1, and at the top level raids arrive 1.75 times as often and fly 1.45 times as fast while friendly deployment speeds up by 1.4. A scripted commander plays every campaign mission headless at every pace with 10 fixed seeds; the 450-run sweep of November 2026, before the laser was added, won 92.7% overall (87.8% to 98.9% by pace), and median mission time fell from 36 to 22 game minutes between the first and fifth pace levels. The harness caught design faults before players did, including a convoy mission that got easier at higher pace.</p>
+            </section>
+
+            <section class="project-section">
+                <h2>Space Missions</h2>
+                <ul class="feature-list">
+                    <li>Liftoff: fly a reusable rocket through 12 gates, put a relay in orbit, then land the booster on a barge.</li>
+                    <li>Constellation: build a satellite mesh that keeps seven ground stations talking through glitches and a solar storm.</li>
+                    <li>Clean Sweep: tow dead satellites to a recycler on a magnetic tether and keep debris off a crewed station.</li>
+                    <li>Lifeline: time a transfer burn, match the spin of a tumbling freighter, dock and bring its crew home.</li>
+                </ul>
+                <p>Each mission has its own simulation, stepped at 60 Hz, and its own 3D view over a ray-traced planet. Six space craft fly only here. A tray calls in any of 22 systems from the hangar, each with a job written for that mission, and nothing in orbit is ever aimed at a satellite or a crew: systems act only on debris, weather, glitches, fuel and air. An autopilot flew 864 test runs with and without that support. Picking the best card won at least as many runs as no support in all 12 combinations of mission and pace, and raised Liftoff at the top pace from 18 wins in 24 to 24.</p>
             </section>
 
             <section class="project-section">
