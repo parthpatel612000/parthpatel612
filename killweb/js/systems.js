@@ -1,11 +1,11 @@
-// Kill Web: the Systems list on the campaign map and in the briefing. Pick what deploys, or keep all of it.
+// Kill Web: the Systems list on the mission cards and in the briefing. Pick what deploys, or keep all of it. The same choice says what can be called in on land and at sea.
 import { App, icon, esc } from './app.js';
 
 const KW = window.KW, GROUPS = [['Sense', 'SENSE'], ['Act', 'ACT'], ['Arsenal', 'ARSENAL']];
 const label = (p) => { const n = KW.sysCount(p), all = KW.FIELD.length; return n === all ? 'All systems' : n === 0 ? 'Command node only' : `${n} of ${all} systems`; };
 
 export const SysMenu = {
-  html(p) { return `<div class="sysd"><span class="lbl">SYSTEMS</span><button type="button" class="sysd-b" aria-haspopup="true" aria-expanded="false"><span class="sysd-t">${esc(label(p))}</span><svg width="11" height="7" viewBox="0 0 11 7" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 1 L5.5 5.5 L10 1"/></svg></button></div>`; },
+  html(p, title = 'SYSTEMS') { return `<div class="sysd"><span class="lbl">${title}</span><button type="button" class="sysd-b" aria-haspopup="true" aria-expanded="false"><span class="sysd-t">${esc(label(p))}</span><svg width="11" height="7" viewBox="0 0 11 7" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 1 L5.5 5.5 L10 1"/></svg></button></div>`; },
   // def: the mission, for the suggested marks. onChange runs after every change
   bind(root, p, def, onChange) {
     const w = root && root.querySelector('.sysd'); if (!w) return; const b = w.querySelector('.sysd-b'); let list = null;

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0f12">
-<meta name="description" content="Kill Web: an unofficial fan-made command game. Nine campaign missions on the fictional Kestrel Coast and four space missions.">
+<meta name="description" content="Kill Web: an unofficial fan-made game in three tabs. Space, sea and land: command battles, first-person drone missions, ships, a submarine and spacecraft on the fictional Kestrel Coast.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='4' fill='%230b0f12'/%3E%3Cg fill='none' stroke='%23e8edf1' stroke-width='1.6'%3E%3Ccircle cx='5' cy='5' r='2'/%3E%3Ccircle cx='19' cy='5' r='2'/%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3Ccircle cx='5' cy='19' r='2'/%3E%3Ccircle cx='19' cy='19' r='2'/%3E%3Cpath d='M6.6 6.6 L10.4 10.4 M17.4 6.6 L13.6 10.4 M6.6 17.4 L10.4 13.6 M17.4 17.4 L13.6 13.6 M7 5 H17'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
@@ -311,7 +311,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px s
 .msg .tm { font-family: var(--mono); font-size: 10.5px; color: var(--fg3); padding-top: 1px; flex: none; }
 .msg .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .msg b { font-weight: 700; margin-right: 4px; }
-.cstack { position: absolute; top: calc(var(--top) + var(--g) + 4px); left: var(--L); right: var(--R); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; padding: 0 54px 0 112px; transition: left 0.22s ease, right 0.22s ease; }
+.cstack { position: absolute; top: calc(var(--top) + var(--g) + 4px); left: var(--L); right: var(--R); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; padding: 0 54px 0 158px; transition: left 0.22s ease, right 0.22s ease; }
 .cstack > * { pointer-events: auto; }
 .banner { position: relative; display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: rgba(26,18,6,0.92); border: 1px solid rgba(255,181,71,0.7); border-radius: 3px; max-width: 100%; box-sizing: border-box; animation: bin 0.25s ease; }
 .banner .bt { font-weight: 700; font-size: 13px; letter-spacing: 0.16em; color: #ffcf85; white-space: nowrap; }
@@ -471,7 +471,7 @@ input[type=range] { accent-color: var(--amber); width: 150px; }
 </head>
 <body>
 
-<link href="css/space.css" rel="stylesheet">
+<link href="css/hands.css" rel="stylesheet">
 <div id="app">
   <div id="rotate"><svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="#e8edf1" stroke-width="2"><rect x="22" y="8" width="20" height="36" rx="3"/><path d="M12 48 H48 A4 4 0 0 0 52 44 V40" stroke="#ffb547"/><path d="M48 36 L52 40 L56 36" stroke="#ffb547"/></svg><span class="lbl">TURN YOUR DEVICE SIDEWAYS</span><p>Kill Web plays in landscape. Rotate your phone or tablet to see the whole battlefield.</p><button class="btn primary big" type="button" id="rotFull" hidden>Play full screen</button></div>
   <!-- loading -->
@@ -486,7 +486,7 @@ input[type=range] { accent-color: var(--amber); width: 150px; }
         <svg width="46" height="46" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#e8edf1" stroke-width="1.4"><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M6.6 6.6 L10.4 10.4 M17.4 6.6 L13.6 10.4 M6.6 17.4 L10.4 13.6 M17.4 17.4 L13.6 13.6 M7 5 H17"/></svg>
         <h1>KILL WEB</h1>
       </div>
-      <div class="tag">Command Task Force Warden on the Kestrel Coast. Find every track, put a name to it, then pair the right shooter. Nothing fires until it is identified.</div>
+      <div class="tag">Command Task Force Warden on the Kestrel Coast, or take the controls yourself: drones over land, ships and a submarine at sea, crews and cargo in orbit.</div>
       <div class="menu" id="titleMenu"></div>
     </div>
     <div class="foot"><span class="long">Unofficial fan game. Not affiliated with, endorsed or sponsored by Anduril Industries or any other company. Units carry fictional codenames or public government designations and program names (such as FQ-44A and AGM-189A), never company product names; places, people and every performance value are fictional. No logos, imagery or company data are used, and hangar notes link to public reporting.</span><span class="short">Unofficial fan game, not affiliated with Anduril Industries or any other company. Names are codenames or public designations; all values are fictional.</span></div>
@@ -494,13 +494,35 @@ input[type=range] { accent-color: var(--amber); width: 150px; }
     <div class="corner" id="titleCorner"></div>
   </section>
 
-  <!-- campaign -->
-  <section class="screen" id="campaign" hidden>
+  <!-- space: a live globe -->
+  <section class="screen" id="space" hidden>
     <div class="topbar"><div class="brand">
       <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#e8edf1" stroke-width="1.6"><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M6.6 6.6 L10.4 10.4 M17.4 6.6 L13.6 10.4 M6.6 17.4 L10.4 13.6 M17.4 17.4 L13.6 13.6 M7 5 H17"/></svg>
       <span class="word">KILL WEB</span><span class="sep"></span>
-      <div style="display:flex;flex-direction:column;gap:1px;min-width:0"><span class="t1">CAMPAIGN · KESTREL COAST</span><span class="t2" id="cmpProg"></span></div></div>
-      <nav class="nav" aria-label="Sections"><button class="tab" type="button" aria-current="page">CAMPAIGN</button><button class="tab" type="button" data-go="space">SPACE<span class="new">NEW</span></button><button class="tab" type="button" data-go="hangar">HANGAR</button><button class="icon-btn" type="button" data-act="settings" aria-label="Settings"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5 V5.5 M12 18.5 V21.5 M2.5 12 H5.5 M18.5 12 H21.5 M5.3 5.3 L7.4 7.4 M16.6 16.6 L18.7 18.7 M5.3 18.7 L7.4 16.6 M16.6 7.4 L18.7 5.3"/></svg></button></nav>
+      <div style="display:flex;flex-direction:column;gap:1px;min-width:0"><span class="t1">SPACE · ORBIT CONTROL</span><span class="t2" id="spProg"></span></div></div>
+      <nav class="nav" aria-label="Sections" data-nav="space"></nav>
+    </div>
+    <div class="sp-body"><div class="sp-view" id="spView"><canvas id="spgl"></canvas><canvas id="spov" style="pointer-events:none"></canvas><div id="spPins"></div></div><aside class="cmp-side" id="spSide"></aside></div>
+  </section>
+
+  <!-- sea: a chart of the Merrow Sea -->
+  <section class="screen" id="sea" hidden>
+    <div class="topbar"><div class="brand">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#e8edf1" stroke-width="1.6"><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M6.6 6.6 L10.4 10.4 M17.4 6.6 L13.6 10.4 M6.6 17.4 L10.4 13.6 M17.4 17.4 L13.6 13.6 M7 5 H17"/></svg>
+      <span class="word">KILL WEB</span><span class="sep"></span>
+      <div style="display:flex;flex-direction:column;gap:1px;min-width:0"><span class="t1">SEA · MERROW SEA</span><span class="t2" id="seProg"></span></div></div>
+      <nav class="nav" aria-label="Sections" data-nav="sea"></nav>
+    </div>
+    <div class="sp-body"><div class="sp-view sea" id="seView"><canvas id="seChart"></canvas><div id="sePins"></div></div><aside class="cmp-side" id="seSide"></aside></div>
+  </section>
+
+  <!-- land: the coast, with the command and first-person missions on it -->
+  <section class="screen" id="land" hidden>
+    <div class="topbar"><div class="brand">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#e8edf1" stroke-width="1.6"><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M6.6 6.6 L10.4 10.4 M17.4 6.6 L13.6 10.4 M6.6 17.4 L10.4 13.6 M17.4 17.4 L13.6 13.6 M7 5 H17"/></svg>
+      <span class="word">KILL WEB</span><span class="sep"></span>
+      <div style="display:flex;flex-direction:column;gap:1px;min-width:0"><span class="t1">LAND · KESTREL COAST</span><span class="t2" id="cmpProg"></span></div></div>
+      <nav class="nav" aria-label="Sections" data-nav="land"></nav>
     </div>
     <div class="cmp-body">
       <div class="theater" id="theater"></div>
@@ -508,17 +530,8 @@ input[type=range] { accent-color: var(--amber); width: 150px; }
     </div>
   </section>
 
-  <!-- space: the tab, then the mission in progress -->
-  <section class="screen" id="space" hidden>
-    <div class="topbar"><div class="brand">
-      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#e8edf1" stroke-width="1.6"><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M6.6 6.6 L10.4 10.4 M17.4 6.6 L13.6 10.4 M6.6 17.4 L10.4 13.6 M17.4 17.4 L13.6 13.6 M7 5 H17"/></svg>
-      <span class="word">KILL WEB</span><span class="sep"></span>
-      <div style="display:flex;flex-direction:column;gap:1px;min-width:0"><span class="t1">SPACE · ORBIT CONTROL</span><span class="t2" id="spProg"></span></div></div>
-      <nav class="nav" aria-label="Sections"><button class="tab" type="button" data-go="campaign">CAMPAIGN</button><button class="tab" type="button" aria-current="page">SPACE</button><button class="tab" type="button" data-go="hangar">HANGAR</button><button class="icon-btn" type="button" data-act="settings" aria-label="Settings"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5 V5.5 M12 18.5 V21.5 M2.5 12 H5.5 M18.5 12 H21.5 M5.3 5.3 L7.4 7.4 M16.6 16.6 L18.7 18.7 M5.3 18.7 L7.4 16.6 M16.6 7.4 L18.7 5.3"/></svg></button></nav>
-    </div>
-    <div class="sp-body"><div class="sp-view" id="spView"><canvas id="spgl"></canvas><canvas id="spov" style="pointer-events:none"></canvas><div id="spPins"></div></div><aside class="cmp-side" id="spSide"></aside></div>
-  </section>
-  <section class="screen" id="spacerun" hidden><canvas class="gl" id="sgl"></canvas><canvas class="ov" id="sov"></canvas><div class="hud" id="sHud"></div></section>
+  <!-- a mission you fly or sail yourself, in progress -->
+  <section class="screen" id="run" hidden><canvas class="gl" id="sgl"></canvas><canvas class="ov" id="sov"></canvas><div class="hud" id="sHud"></div></section>
 
   <!-- briefing -->
   <section class="screen" id="briefing" hidden>
@@ -527,7 +540,7 @@ input[type=range] { accent-color: var(--amber); width: 150px; }
       <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#e8edf1" stroke-width="1.6"><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M6.6 6.6 L10.4 10.4 M17.4 6.6 L13.6 10.4 M6.6 17.4 L10.4 13.6 M17.4 17.4 L13.6 13.6 M7 5 H17"/></svg>
       <span class="word">KILL WEB</span><span class="sep"></span>
       <div style="display:flex;flex-direction:column;gap:1px;min-width:0"><span class="t1" id="brfT1">BRIEFING</span><span class="t2" id="brfT2"></span></div></div>
-      <nav class="nav"><button class="btn sm" type="button" data-go="campaign">BACK TO CAMPAIGN</button></nav>
+      <nav class="nav"><button class="btn sm" type="button" data-go="land">BACK TO LAND</button></nav>
     </div>
     <div class="brf-body">
       <div class="brf-main" id="brfMain"></div>
@@ -542,9 +555,8 @@ input[type=range] { accent-color: var(--amber); width: 150px; }
       <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#e8edf1" stroke-width="1.6"><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M6.6 6.6 L10.4 10.4 M17.4 6.6 L13.6 10.4 M6.6 17.4 L10.4 13.6 M17.4 17.4 L13.6 13.6 M7 5 H17"/></svg>
       <span class="word">KILL WEB</span><span class="sep"></span>
       <div style="display:flex;flex-direction:column;gap:1px;min-width:0"><span class="t1">HANGAR</span><span class="t2" id="hgProg"></span></div></div>
-      <nav class="nav"><button class="tab" type="button" data-go="campaign">CAMPAIGN</button><button class="tab" type="button" data-go="space">SPACE<span class="new">NEW</span></button><button class="tab" type="button" aria-current="page">HANGAR</button>
-        <span class="sep desk-only" style="width:1px;height:22px;background:rgba(255,255,255,0.14);margin:0 8px"></span>
-        <span class="lbl desk-only" style="margin-right:6px">CREDITS</span><span class="mono" id="hgCredits" style="font-size:15px;font-weight:600"></span></nav>
+      <div class="hg-cr"><span class="lbl">CREDITS</span><span class="mono" id="hgCredits"></span></div>
+      <nav class="nav" aria-label="Sections" data-nav="" id="hgNav"></nav>
     </div>
     <div class="hg-body">
       <div class="hg-list" id="hgList"></div>
@@ -578,6 +590,7 @@ input[type=range] { accent-color: var(--amber); width: 150px; }
 <script src="js/data.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/orbit.js"></script>
+<script src="js/craft.js"></script>
 <script type="module" src="js/app.js"></script>
 
 </body>

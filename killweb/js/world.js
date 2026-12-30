@@ -298,6 +298,11 @@ function loadTexture(url, aniso) {
   }, undefined, rej));
 }
 
+// value noise for the first-person view, on the graphics card
+const NOISE = `
+float vh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(vh(i), vh(i + vec2(1.0, 0.0)), f.x), mix(vh(i + vec2(0.0, 1.0)), vh(i + vec2(1.0, 1.0)), f.x), f.y); }`;
+
 // ---------------------------------------------------------------- the world
 export class World {
   constructor(canvas, opt = {}) {
@@ -324,6 +329,7 @@ export class World {
     this.texSmoke = smokeTex();
     this.texLight = radialTex([[0, 'rgba(255,236,190,1)'], [0.25, 'rgba(255,196,120,0.6)'], [1, 'rgba(255,170,90,0)']], 64);
     this.sky = null; this.ready = false;
+    this.nearU = { value: 0 }; this.eye = null; this.hide = null;   // the first-person view: its camera, and the model it looks out of
   }
 
   // ---------------- loading
@@ -380,10 +386,14 @@ export class World {
     this.mapU = { value: 0 }; this.nightU = { value: night ? 1 : 0 };
     const mapU = this.mapU, nightU = this.nightU;
     this.tmat.onBeforeCompile = (sh) => {
-      sh.uniforms.uMap = mapU; sh.uniforms.uNight = nightU;
+      sh.uniforms.uMap = mapU; sh.uniforms.uNight = nightU; sh.uniforms.uNear = this.nearU;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vNW;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvNW = normalize(mat3(modelMatrix) * objectNormal);');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uMap;\nuniform float uNight;\nvarying vec3 vWPos;\nvarying vec3 vNW;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uMap;\nuniform float uNight;\nuniform float uNear;\nvarying vec3 vWPos;\nvarying vec3 vNW;\n' + NOISE)
+        .replace('#include <map_fragment>', `#include <map_fragment>
+        if (uNear > 0.5) { float d = distance(vWPos, cameraPosition); vec2 q = vWPos.xz;
+          float k = (vn(q * 2.3) - 0.5) * 0.6 * exp(-d / 40.0) + (vn(q * 0.62) - 0.5) * 0.55 * exp(-d / 150.0) + (vn(q * 0.17 + 5.0) - 0.5) * 0.5 * exp(-d / 600.0) + (vn(q * 0.05 + 7.0) - 0.5) * 0.4 * exp(-d / 2400.0) + (vn(q * 0.013 + 3.0) - 0.5) * 0.22 * exp(-d / 9000.0);
+          diffuseColor.rgb *= 1.0 + k * smoothstep(-0.5, 1.5, vWPos.y); }`)
         .replace('#include <opaque_fragment>', `#include <opaque_fragment>
         if (uMap > 0.002) {
           vec3 nW = normalize(vNW);
@@ -462,6 +472,18 @@ export class World {
       const B = await (await fetch(base + 'buildings.json')).json();
       const bgeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
       const bmat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, envMapIntensity: 0.4 });
+      bmat.onBeforeCompile = (sh) => {
+        sh.uniforms.uNear = this.nearU; sh.uniforms.uNight = nightU;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;\nvarying vec3 vLN;\nvarying float vK;')
+          .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vL = position * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vLN = normal; vK = fract(instanceMatrix[3].x * 0.137 + instanceMatrix[3].z * 0.071);`);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNear;\nuniform float uNight;\nvarying vec3 vL;\nvarying vec3 vLN;\nvarying float vK;\nfloat wh(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 9631.7); }')
+          .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          if (uNear > 0.5 && abs(vLN.y) < 0.5) { float d = distance(vViewPosition, vec3(0.0)), fade = exp(-d / 900.0); vec2 q = vec2(abs(vLN.x) > 0.5 ? vL.z : vL.x, vL.y) / vec2(3.1, 3.3); vec2 f = fract(q), c = floor(q);
+            float w = step(0.24, f.x) * step(f.x, 0.76) * step(0.30, f.y) * step(f.y, 0.78) * step(0.6, vL.y); float on = step(0.62, wh(c + vK * 57.0)) * uNight;
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.34 + vec3(0.03, 0.045, 0.06), w * fade * (1.0 - on)); diffuseColor.rgb *= 1.0 - 0.18 * fade * step(0.94, f.y);
+            totalEmissiveRadiance += vec3(1.0, 0.72, 0.38) * 0.9 * w * on * exp(-d / 2600.0); }`);
+      };
       const im = new THREE.InstancedMesh(bgeo, bmat, B.length);
       const m = new THREE.Matrix4(), col = new THREE.Color();
       const lights = [];
@@ -497,11 +519,14 @@ export class World {
     const hz = this.skyHorizon, zn = this.skyZenith;
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
-      uniforms: { uH: { value: new THREE.Vector3(...hz) }, uZ: { value: new THREE.Vector3(...zn) }, uMap: { value: 0 } },
+      uniforms: { uH: { value: new THREE.Vector3(...hz) }, uZ: { value: new THREE.Vector3(...zn) }, uMap: { value: 0 }, uNear: this.nearU, uT: { value: 0 }, uN: { value: this.night ? 1 : 0 } },
       vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }',
-      fragmentShader: `uniform vec3 uH; uniform vec3 uZ; uniform float uMap; varying vec3 vD;
+      fragmentShader: `uniform vec3 uH; uniform vec3 uZ; uniform float uMap; uniform float uNear; uniform float uT; uniform float uN; varying vec3 vD;
+${NOISE}
         void main(){ float h = normalize(vD).y; vec3 c = mix(uH, uZ, pow(clamp(h, 0.0, 1.0), 0.55));
-          c = mix(c, uH, smoothstep(0.03, -0.01, h)); c = mix(c, vec3(0.03, 0.04, 0.05), uMap); gl_FragColor = vec4(c, 1.0); }`,
+          c = mix(c, uH, smoothstep(0.03, -0.01, h)); c = mix(c, vec3(0.03, 0.04, 0.05), uMap);
+          if (uNear > 0.5 && h > 0.0) { vec2 p = normalize(vD).xz / (h + 0.09) * 1.35 + uT * 0.004; float f = vn(p) * 0.5 + vn(p * 2.1 + 4.0) * 0.27 + vn(p * 4.3 + 9.0) * 0.15 + vn(p * 9.1) * 0.08;
+            c = mix(c, mix(vec3(0.93, 0.95, 0.96), vec3(0.09, 0.11, 0.15), uN), smoothstep(0.50, 0.80, f) * smoothstep(0.015, 0.16, h) * 0.75); } gl_FragColor = vec4(c, 1.0); }`,
     });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), mat);
     this.sky.frustumCulled = false; this.sky.renderOrder = -10;
@@ -523,6 +548,13 @@ export class World {
     return v;
   }
   surfaceAt(xkm, ykm) { return Math.max(0, this.groundAt(xkm, ykm)); }
+  // the height of the ground as it is drawn (triangles), which is what a camera at eye level stands on
+  meshAt(xkm, ykm) {
+    const T = this.T, H = this.H, st = this.low ? 2 : 1; if (!H) return 0;
+    const fx = clamp((xkm - T.X0) / (T.X1 - T.X0) * (H.w - 1), 0, H.w - 1.001) / st, fy = clamp((ykm - T.Y0) / (T.Y1 - T.Y0) * (H.h - 1), 0, H.h - 1.001) / st;
+    const i = Math.min(Math.floor(fx), Math.floor((H.w - 1) / st) - 1), j = Math.min(Math.floor(fy), Math.floor((H.h - 1) / st) - 1), u = clamp(fx - i, 0, 1), v = clamp(fy - j, 0, 1), at = (a, b) => H.a[(j + b) * st * H.w + (i + a) * st];
+    const a = at(0, 0), b = at(0, 1), c = at(1, 1), d = at(1, 0); return Math.max(0, u + v <= 1 ? a + (d - a) * u + (b - a) * v : c + (b - c) * (1 - u) + (d - c) * (1 - v));
+  }
   altOf(e) {
     if (!e.band) return 0;
     const a = ALT[e.type] != null ? ALT[e.type] : BAND_ALT[e.band] || 300;
@@ -604,6 +636,7 @@ export class World {
     v.tx = clamp(v.tx, this.wx(-6), this.wx(46)); v.tz = clamp(v.tz, this.wz(-8), this.wz(34));
   }
   updateCamera(dt) {
+    if (this.eye) { this.eye(dt, this.camera); this.view.mapK = 0; this.air(true); return; }
     const v = this.view, g = this.goal;
     const k = 1 - Math.exp(-dt * 5);
     if (g) {
@@ -627,13 +660,24 @@ export class World {
     else cam.up.set(Math.sin(v.yaw), 0, -Math.cos(v.yaw));
     cam.lookAt(v.tx, v.ty, v.tz);
     cam.near = clamp(v.dist * 0.01, 20, 400); cam.far = 320000;
+    this.air(false);
+  }
+  // a thermal picture for the first-person view: warm things glow and the sky goes cold
+  heat(on) {
+    on = !!on; if (!this.sky) return; this.hotOn = on; this.canvas.style.filter = on ? 'grayscale(1) contrast(1.15)' : ''; for (const k in M) if (!['disc', 'glass', 'wake'].includes(k)) { M[k].emissive.setHex(on ? 0xffffff : 0x000000); M[k].emissiveIntensity = on ? 0.8 : 1; }
+    const u = this.sky.material.uniforms; u.uH.value.set(...(on ? [0.34, 0.34, 0.34] : this.skyHorizon)); u.uZ.value.set(...(on ? [0.07, 0.07, 0.07] : this.skyZenith)); u.uN.value = on || this.night ? 1 : 0; this.scene.fog.color.set(on ? '#5c5c5c' : this.night ? '#121c28' : '#c6d2db'); this.renderer.toneMappingExposure = on ? (this.night ? 5.2 : 1.75) : this.eye && this.night ? 1.9 : 1.05;
+  }
+  // lens, haze, sky and sea for wherever the camera is now
+  air(near) {
+    const v = this.view, cam = this.camera;
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     this.focal = (this.sizeH / 2) / Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
+    if (this.nearU) this.nearU.value = near ? 1 : 0;
     // haze scales with height so a high view still shows the whole area
     const alt = cam.position.y;
-    this.scene.fog.near = 9000 + alt * 0.4; this.scene.fog.far = 70000 + alt * 2.2;
+    this.scene.fog.near = near ? 1500 + alt * 0.5 : 9000 + alt * 0.4; this.scene.fog.far = near ? 38000 + alt * 9 : 70000 + alt * 2.2;
     if (v.mapK > 0.01) { this.scene.fog.near = lerp(this.scene.fog.near, 200000, v.mapK); this.scene.fog.far = lerp(this.scene.fog.far, 300000, v.mapK); }
-    this.sky.position.copy(cam.position);
+    this.sky.position.copy(cam.position); this.sky.material.uniforms.uT.value = performance.now() / 1000;
     this.mapU.value = v.mapK; this.sky.material.uniforms.uMap.value = v.mapK;
     this.seaMat.opacity = lerp(0.62, 0.97, v.mapK);
     this.seaMat.envMapIntensity = lerp(this.night ? 0.4 : 1.0, 0.05, v.mapK);
@@ -711,7 +755,7 @@ export class World {
   }
   scaleFor(o, pos) {
     const dist = this.camera.position.distanceTo(pos);
-    const want = o.px * this.uiScale * dist / this.focal / o.span;
+    const want = o.px * this.uiScale * (this.eye ? (o.ground ? 0.42 : 0.6) : 1) * dist / this.focal / o.span;
     const maxK = o.ground ? 60 : 140;
     return clamp(want, 1, maxK);
   }
@@ -762,7 +806,7 @@ export class World {
         o.lastHdg = hdg;
         o.g.rotation.y = -hdg;
         o.g.rotation.x = o.ground ? 0 : o.bank;
-        o.g.visible = true;
+        o.g.visible = this.hide !== e.id; if (this.eye && o.ground) o.g.position.y = this.meshAt(px, py);
       } else if (o) { o.g.visible = false; }
       const sp = this.project(wpos.x, wpos.y, wpos.z);
       const sg = alt > 0 ? this.project(wpos.x, gy, wpos.z) : sp;
@@ -810,7 +854,7 @@ export class World {
         o.g.scale.setScalar(this.scaleFor(o, wpos));
         o.g.position.copy(wpos);
         o.g.rotation.y = -(s.hdg || 0);
-        o.g.visible = true;
+        o.g.visible = this.hide !== s;
       } else if (o) o.g.visible = false;
       const sp = this.project(wpos.x, wpos.y, wpos.z);
       this.shotRecs.push({ s, x, y, alt, sx: sp.x, sy: sp.y, on: sp.on });

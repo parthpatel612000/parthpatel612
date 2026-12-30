@@ -1,38 +1,24 @@
-// Kill Web: the Space tab. A live globe with the four missions on it, the mission card, and the new systems with their upgrades.
-import { App, Rules, esc, fmtN } from '../app.js';
-import { MISSIONS, MISSION, SYSTEMS, SYSTEM, PACE, SpaceRules, onPlanet, clamp, lerp } from './data.js';
-import { SpaceRun, fmtT } from './run.js';
+// Kill Web: the Space tab. A live globe with the four missions on it, and the mission card beside it.
+import { App, esc } from '../app.js';
+import { HandsRules } from '../hands/data.js';
+import { strip, card, bind, handsList, reveal, foot } from '../hands/side.js';
+import { MISSIONS, MISSION, onPlanet, clamp } from './data.js';
 
 const $ = (id) => document.getElementById(id);
-const sysIcon = (s, c = '#d7efff') => `<svg width="44" height="29" viewBox="0 0 40 26" aria-hidden="true" fill="none" stroke="${c}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="${s.icon}"/></svg>`;
 
 export class SpaceTab {
-  constructor() { this.run = new SpaceRun(); this.sel = null; this.live = false; this.yaw = 0; this.pitch = 0; this.raf = 0; }
+  constructor() { this.sel = null; this.live = false; this.yaw = 0; this.pitch = 0; this.raf = 0; }
   get p() { return App.profile; }
-  open() {
-    const S = SpaceRules.rec(this.p); if (!S.seen) { S.seen = true; App.save(); } this.sel = this.sel && MISSION[this.sel] ? this.sel : SpaceRules.nextUp(this.p) || 's1';
-    if (App.settings.music && App.musicOn !== 'menu') { App.audio.music(true, 'menu'); App.musicOn = 'menu'; } App.audio.ambient(false); this.side(); this.pins(); this.startGlobe();
-  }
+  open() { this.sel = this.sel || HandsRules.nextUp(this.p, 'space') || 's1'; this.side(); this.pins(); this.startGlobe(); }
   // called on every screen change; frees the globe when it is not on show
-  onScreen(name) { if (name !== 'space') this.stopGlobe(); if (name !== 'spacerun' && this.run.running) this.run.stop(); }
-  select(id) { this.sel = id; App.audio.ui(); this.side(); this.pins(); this.goal = this.vantage(id); }
-  launch() { App.startAudio(); App.audio.confirm(); this.run.start(this.sel, SpaceRules.rec(this.p).pace); }
-  // ---------------------------------------------------------------- side panel
+  onScreen(name) { if (name !== 'space') this.stopGlobe(); }
+  select(id) { this.sel = id; App.audio.ui(); this.side(); reveal($('spSide')); this.pins(); this.goal = this.vantage(id); }
   side() {
-    const p = this.p, S = SpaceRules.rec(p), wins = SpaceRules.wins(p), m = MISSION[this.sel], d = S.done[m.id], won = SpaceRules.won(p, m.id), next = SpaceRules.nextUp(p) === m.id, q = PACE[S.pace - 1], best = (d && d.best === 'win' && d.pace) || 0;
-    $('spProg').textContent = `${wins} of ${MISSIONS.length} missions flown`;
-    $('spSide').innerHTML = `<section class="panel card next" aria-label="Mission"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lbl" style="color:${won ? 'var(--f)' : 'var(--amber)'}">${won ? 'FLY AGAIN' : next ? 'NEXT' : 'OPEN'} · SPACE ${m.n} OF ${MISSIONS.length}</span><span class="mono dim" style="font-size:11px">${d && d.time ? 'best ' + fmtT(d.time) + ' · bonus ' + d.bonus + '/' + d.bonusMax : ''}</span></div>
-      <h2>S${m.n} · ${esc(m.name.toUpperCase())}</h2><span class="dim" style="font-size:12.5px;margin-top:-6px">${esc(m.place)} · ${esc(SYSTEM[m.sys].name)}, ${esc(SYSTEM[m.sys].kind.toLowerCase())}</span><span style="font-size:13.5px;line-height:1.45;color:#d6dde2">${esc(m.sum)}</span>
-      <div class="pace-side"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lbl">PACE LEVEL</span><span class="mono dim" style="font-size:11px">${best ? 'best cleared ' + best + '/5' : 'not cleared yet'}</span></div><div class="pace"><div class="seg" role="radiogroup" aria-label="Pace level">${PACE.map((k) => `<button type="button" class="pl l${k.lv}${k.lv <= best ? ' won' : ''}" data-sp="${k.lv}" role="radio" aria-checked="${k.lv === S.pace}" title="${esc(k.blurb)}">${k.lv}</button>`).join('')}</div><span class="pn"><b>${esc(q.name.toUpperCase())}</b>${q.reward > 1 ? ` <span>+${Math.round((q.reward - 1) * 100)}%</span>` : ''}</span></div></div>
-      <button class="btn primary big" type="button" id="spGo">LAUNCH · PACE ${S.pace}</button></section>
-      <div class="sp-list">${MISSIONS.map((k) => { const r = S.done[k.id]; return `<button class="sp-m" type="button" data-sm="${k.id}" aria-pressed="${k.id === m.id}"><b>S${k.n} ${esc(k.name)}</b><span>${SpaceRules.won(p, k.id) ? `Cleared at pace ${r.pace}` : esc(SYSTEM[k.sys].kind)}</span></button>`; }).join('')}</div>
-      <section class="panel card" aria-label="Mission craft"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lbl">MISSION CRAFT</span><span class="mono" style="font-size:11.5px">${fmtN(p.credits)} credits</span></div>${SYSTEMS.map((s) => { const mk = SpaceRules.mk(p, s.id), u = s.mk[mk - 1]; return `<div class="sys">${sysIcon(s)}<span class="nm">${esc(s.name)} <small>${esc(s.kind)} · Mk ${'I'.repeat(mk)}</small></span><p>${esc(s.text)}</p><div class="up">${u ? `<span>${esc(u.name)}: ${esc(u.text)}</span><button class="btn sm" type="button" data-su="${s.id}" ${p.credits >= u.cost ? '' : 'disabled'}>${u.cost} CR</button>` : '<span style="color:#b9d6bc">Fully upgraded</span>'}</div></div>`; }).join('')}</section>
-      <section class="panel card" aria-label="All systems"><span class="lbl">EVERY SYSTEM, ON CALL</span><p style="margin:0;font-size:13px;line-height:1.45;color:#d6dde2">All ${window.KW.PRODUCTS.length} systems can be called in during a space mission: lasers, satellites, ships and the campaign's whole arsenal. Up here they work on debris, weather, glitches, fuel and air. Upgrades carry over.</p><button class="btn" type="button" data-go="hangar">Open the hangar</button></section>
-      <div class="row"><button class="btn" type="button" data-go="campaign" style="flex:1">Campaign map</button><button class="btn" type="button" data-go="title">Title</button></div>`;
-    $('spGo').onclick = () => this.launch(); const el = $('spSide'); el.querySelectorAll('[data-sp]').forEach((b) => { b.onclick = () => { S.pace = +b.dataset.sp; App.save(); App.audio.ui(); this.side(); }; }); el.querySelectorAll('[data-sm]').forEach((b) => { b.onclick = () => this.select(b.dataset.sm); });
-    el.querySelectorAll('[data-su]').forEach((b) => { b.onclick = () => { const s = SYSTEM[b.dataset.su], mk = SpaceRules.mk(p, s.id), u = s.mk[mk - 1]; if (!u || p.credits < u.cost) return; p.credits -= u.cost; p.mk[s.id] = mk + 1; App.save(); App.audio.confirm(); this.side(); }; });
+    const p = this.p, m = MISSION[this.sel], el = $('spSide'), top = el.scrollTop; $('spProg').textContent = `${HandsRules.wins(p, 'space')} of ${MISSIONS.length} missions flown`;
+    el.innerHTML = strip(p) + card(p, m) + handsList(p, 'space', 'MISSIONS', m.id) + `<section class="panel card" aria-label="All systems"><span class="lbl">EVERY SYSTEM, ON CALL</span><p style="margin:0;font-size:13px;line-height:1.45;color:#d6dde2">Lasers, satellites, ships and the whole land arsenal can be called in during a space mission. Up here they work on debris, weather, glitches, fuel and air.</p></section>` + foot;
+    el.scrollTop = top; bind(el, p, m, () => this.side()); el.querySelectorAll('[data-sm]').forEach((b) => { b.onclick = () => this.select(b.dataset.sm); });
   }
-  pins() { const w = $('spPins'), p = this.p; w.innerHTML = MISSIONS.map((m) => `<button class="sp-pin ${SpaceRules.won(p, m.id) ? 'won' : ''} ${m.id === this.sel ? 'sel' : ''}" type="button" data-pin="${m.id}" aria-label="Space mission ${m.n}, ${esc(m.name)}"><span class="n">${m.n}</span><span class="l"><b>${esc(m.name.toUpperCase())}</b><span>${esc(m.place)}</span></span></button>`).join(''); w.querySelectorAll('[data-pin]').forEach((b) => { b.onclick = () => this.select(b.dataset.pin); }); this.pinEl = Object.fromEntries([...w.children].map((b) => [b.dataset.pin, b])); if (!this.live) MISSIONS.forEach((m, i) => { this.pinEl[m.id].style.transform = `translate(${8 + i * 9}%, ${20 + i * 90}px)`; }); }
+  pins() { const w = $('spPins'), p = this.p; w.innerHTML = MISSIONS.map((m) => `<button class="sp-pin ${HandsRules.won(p, m.id) ? 'won' : ''} ${m.id === this.sel ? 'sel' : ''}" type="button" data-pin="${m.id}" aria-label="Space mission ${m.n}, ${esc(m.name)}"><span class="n">${m.n}</span><span class="l"><b>${esc(m.name.toUpperCase())}</b><span>${esc(m.place)}</span></span></button>`).join(''); w.querySelectorAll('[data-pin]').forEach((b) => { b.onclick = () => this.select(b.dataset.pin); }); this.pinEl = Object.fromEntries([...w.children].map((b) => [b.dataset.pin, b])); if (!this.live) MISSIONS.forEach((m, i) => { this.pinEl[m.id].style.transform = `translate(${8 + i * 9}%, ${20 + i * 90}px)`; }); }
   // ---------------------------------------------------------------- live globe
   vantage(id) { return { s1: { yaw: -0.42, pitch: 0.26, d: 3.05 }, s2: { yaw: 0.02, pitch: 0.20, d: 3.7 }, s3: { yaw: 0.42, pitch: 0.40, d: 3.05 }, s4: { yaw: 0.10, pitch: 0.16, d: 3.9 } }[id]; }
   async startGlobe() {

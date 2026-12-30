@@ -5,6 +5,9 @@ import './orbit-art.js';
 const PROD_ART = { menace: 'menace', sentry: 'sentry', wisp: 'sentry', ghost: 'heli', eagleeye: 'team', omen: 'tailsitter', anvil: 'quad', roadrunner: 'delta',
   pulsar: 'pulsar', bolt: 'quad', altius: 'smallwing', barracuda: 'missile', fury: 'jet', thunder: 'tiltrotor', srm: 'missile' };
 
+// the drones and vessels you fly and sail yourself come from their own missions, loaded the first time one is looked at
+async function craft(P) { if (P.art === 'fp') { const [{ droneMesh }, { FRAMES }] = await Promise.all([import('./fp/mesh.js'), import('./fp/drone.js')]), g = droneMesh(FRAMES[P.id].color); return { g, span: 1.4 }; } const H = await import('./sea/hulls.js'), m = H[P.id](); return { g: m.g, span: m.L }; }
+
 export class Blueprint {
   constructor(canvas) {
     this.c = canvas;
@@ -22,10 +25,9 @@ export class Blueprint {
     const loop = () => { if (!this.alive) return; this.frame(); this.raf = requestAnimationFrame(loop); };
     loop();
   }
-  show(pid) {
+  async show(pid) {
+    const tk = (this.tk = (this.tk || 0) + 1), P = window.KW.PRODUCT[pid] || {}, art = PROD_ART[pid] || P.art || 'fixedwing', { g, span } = art === 'fp' || art === 'sea' ? await craft(P) : buildModel(art, 'f'); if (tk !== this.tk) return;
     while (this.group.children.length) { const o = this.group.children.pop(); o.traverse((m) => { if (m.geometry) m.geometry.dispose(); }); }
-    const art = PROD_ART[pid] || (window.KW.PRODUCT[pid] || {}).art || 'fixedwing';
-    const { g, span } = buildModel(art, 'f');
     g.updateMatrixWorld(true);
     const lineMat = new THREE.LineBasicMaterial({ color: 0xd3dce3, transparent: true, opacity: 0.85 });
     const faceMat = new THREE.MeshBasicMaterial({ color: 0x0b1116, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
@@ -35,7 +37,7 @@ export class Blueprint {
       const geo = m.geometry.clone(); geo.applyMatrix4(m.matrixWorld);
       const isDisc = m.material && m.material.transparent;
       if (!isDisc) root.add(new THREE.Mesh(geo, faceMat));
-      const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 24), isDisc ? new THREE.LineBasicMaterial({ color: 0x6cc6ff, transparent: true, opacity: 0.45 }) : lineMat);
+      const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, art === 'sea' ? 9 : 24), isDisc ? new THREE.LineBasicMaterial({ color: 0x6cc6ff, transparent: true, opacity: 0.45 }) : lineMat);
       root.add(e);
     });
     const box = new THREE.Box3().setFromObject(root), size = new THREE.Vector3(), ctr = new THREE.Vector3();

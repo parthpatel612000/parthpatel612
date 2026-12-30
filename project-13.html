@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kill Web and Autonomous Systems CAD Studies - Parth Patel</title>
-    <meta name="description" content="Kill Web, a browser command game with nine campaign missions, four space missions and five pace levels, plus three CAD assemblies and two isometric anatomy figures. Unofficial fan project, not affiliated with Anduril Industries.">
+    <meta name="description" content="Kill Web, a browser game with 25 missions in three tabs (Space, Sea and Land): command battles you can watch through any system in first person, drone flights, ships, a submarine and spacecraft. Plus three CAD assemblies and two isometric anatomy figures. Unofficial fan project, not affiliated with Anduril Industries.">
     <link rel="stylesheet" href="styles.css">
     <style>
         .kw-stage { position: relative; }
@@ -19,6 +19,19 @@
         .kw-legal { border-left: 4px solid var(--gt-gold); background: var(--white); padding: 1.25rem 1.5rem; border-radius: 0.5rem; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.06); }
         .kw-legal p { font-size: 1rem; }
         .kw-legal a { color: var(--gt-navy); font-weight: 600; }
+        .kw-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; margin-top: 1.5rem; }
+        .kw-card { background: var(--white); border-radius: 0.5rem; overflow: hidden; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.08); border-top: 4px solid var(--gt-gold); }
+        .kw-card img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+        .kw-card div { padding: 1rem 1.15rem 1.2rem; }
+        .kw-card h3 { color: var(--gt-navy); font-size: 1.2rem; margin: 0 0 0.35rem; }
+        .kw-card p { font-size: 1rem; margin: 0; line-height: 1.55; }
+        .kw-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin: 1.25rem 0 1.5rem; }
+        .kw-pair figure { margin: 0; } .kw-pair img { display: block; width: 100%; border-radius: 0.5rem; }
+        .kw-pair figcaption { color: var(--gray); font-size: 0.95rem; margin-top: 0.5rem; line-height: 1.5; }
+        .project-section h3.kw-sub { color: var(--gt-navy); font-size: 1.25rem; margin: 1.5rem 0 0.6rem; }
+        .kw-tablewrap { overflow-x: auto; background: var(--white); border-radius: 0.5rem; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.06); }
+        .kw-table { width: 100%; border-collapse: collapse; font-size: 1rem; } .kw-table th { background: var(--gt-navy); color: var(--white); text-align: left; padding: 0.65rem 0.9rem; font-weight: 600; } .kw-table td { padding: 0.65rem 0.9rem; border-bottom: 1px solid #e3e7eb; color: #4b5563; vertical-align: top; line-height: 1.5; } .kw-table tr:last-child td { border-bottom: 0; } .kw-table td:first-child { color: var(--gt-navy); font-weight: 600; min-width: 8rem; }
+        @media (max-width: 820px) { .kw-three, .kw-pair { grid-template-columns: 1fr; } .kw-table thead { display: none; } .kw-table tr { display: block; padding: 0.8rem 1rem; border-bottom: 1px solid #e3e7eb; } .kw-table tr:last-child { border-bottom: 0; } .kw-table td { display: block; border: 0; padding: 0.15rem 0; } .kw-table td:nth-child(2)::before { content: "Keys: "; font-weight: 600; color: var(--gt-navy); } .kw-table td:nth-child(3)::before { content: "Touch: "; font-weight: 600; color: var(--gt-navy); } .kw-poster { padding-bottom: 3.5%; } .kw-poster span { font-size: 0.95rem; padding: 0.5rem 1.1rem; } }
         .cad-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-bottom: 1.25rem; }
         .cad-tab { font: inherit; font-weight: 600; font-size: 0.95rem; color: var(--gt-navy); background: var(--white); border: 2px solid var(--gt-navy); border-radius: 0.5rem; padding: 0.5rem 1rem; cursor: pointer; }
         .cad-tab[aria-selected="true"] { background: var(--gt-navy); color: var(--white); }
@@ -59,6 +72,7 @@
                 <span class="tech-tag">three.js / WebGL</span>
                 <span class="tech-tag">Real-Time Simulation</span>
                 <span class="tech-tag">Game Design</span>
+                <span class="tech-tag">Procedural Graphics</span>
                 <span class="tech-tag">CadQuery CAD</span>
                 <span class="tech-tag">Technical Illustration</span>
             </div>
@@ -68,32 +82,72 @@
 
 <div class="slideshow-container">
     <div class="slide fade">
-        <img src="images/killweb-title.jpg" alt="Kill Web title screen over generated terrain">
+        <img src="images/killweb-title.jpg" alt="Kill Web title screen with buttons for Space, Sea and Land">
         <div class="caption">Kill Web title screen</div>
     </div>
 
     <div class="slide fade">
-        <img src="images/killweb-mission.jpg" alt="Kill Web mission 9 with a raid closing on Kestrel City">
-        <div class="caption">Mission 9: a raid closes on Kestrel City</div>
+        <img src="images/killweb-mission.jpg" alt="Command mission 9 with a raid closing on Kestrel City">
+        <div class="caption">Command: a raid closes on Kestrel City</div>
     </div>
 
     <div class="slide fade">
-        <img src="images/killweb-laser.jpg" alt="Kill Web mission 5 with a truck-mounted laser burning a drone north of the port" loading="lazy">
-        <div class="caption">Mission 5: a Sunbird laser on the lead drone</div>
+        <img src="images/killweb-fpv.jpg" alt="First-person view from an aircraft over Kestrel City with tracks boxed on the horizon" loading="lazy">
+        <div class="caption">First person: Kestrel City from the Tremor</div>
     </div>
 
     <div class="slide fade">
-        <img src="images/killweb-terrain.jpg" alt="Close view of generated mission terrain with friendly assets">
-        <div class="caption">Generated 48 x 38 km mission terrain</div>
+        <img src="images/killweb-ride.jpg" alt="First-person view from an interceptor flying toward a boxed track" loading="lazy">
+        <div class="caption">Riding along with a Mallet interceptor</div>
     </div>
 
     <div class="slide fade">
-        <img src="images/killweb-campaign.jpg" alt="Kill Web campaign map with the Systems list open">
-        <div class="caption">Campaign map: pick which systems deploy</div>
+        <img src="images/killweb-land.jpg" alt="The Land tab: a relief map with nine command missions and six first-person missions" loading="lazy">
+        <div class="caption">Land tab: 9 command and 6 drone missions</div>
     </div>
 
     <div class="slide fade">
-        <img src="images/killweb-space.jpg" alt="Kill Web Space tab with a globe and four mission markers" loading="lazy">
+        <img src="images/killweb-red-line.jpg" alt="A drone racing through a slot canyon toward a yellow gate" loading="lazy">
+        <div class="caption">Red Line: two laps of a slot canyon</div>
+    </div>
+
+    <div class="slide fade">
+        <img src="images/killweb-night-shift.jpg" alt="A drone in the rain between container cranes at night" loading="lazy">
+        <div class="caption">Night Shift: the port in the rain</div>
+    </div>
+
+    <div class="slide fade">
+        <img src="images/killweb-firebreak.jpg" alt="A drone over a burning forest" loading="lazy">
+        <div class="caption">Firebreak: nine fires, one water tank</div>
+    </div>
+
+    <div class="slide fade">
+        <img src="images/killweb-inside-run.jpg" alt="A drone inside a round chamber with a glowing core" loading="lazy">
+        <div class="caption">Inside Run: the core of a flying carrier</div>
+    </div>
+
+    <div class="slide fade">
+        <img src="images/killweb-sea.jpg" alt="The Sea tab: a nautical chart with six missions" loading="lazy">
+        <div class="caption">Sea tab: a chart of the Merrow Sea</div>
+    </div>
+
+    <div class="slide fade">
+        <img src="images/killweb-leviathan.jpg" alt="From the bridge of a patrol ship: a 130 meter machine crossing the bow at sunset" loading="lazy">
+        <div class="caption">Leviathan, seen from the bridge</div>
+    </div>
+
+    <div class="slide fade">
+        <img src="images/killweb-storm-escort.jpg" alt="A patrol ship among freighters in a night storm" loading="lazy">
+        <div class="caption">Storm Escort: four freighters, one night</div>
+    </div>
+
+    <div class="slide fade">
+        <img src="images/killweb-under-the-ice.jpg" alt="A submarine under ice keels as a sonar ping draws the sea floor" loading="lazy">
+        <div class="caption">Under the Ice: a ping draws the floor</div>
+    </div>
+
+    <div class="slide fade">
+        <img src="images/killweb-space.jpg" alt="The Space tab: a globe with four mission markers" loading="lazy">
         <div class="caption">Space tab: four hands-on missions</div>
     </div>
 
@@ -103,37 +157,37 @@
     </div>
 
     <div class="slide fade">
-        <img src="images/killweb-clean-sweep.jpg" alt="A crewed space station over the ocean with a dead satellite drifting toward it" loading="lazy">
+        <img src="images/killweb-landing.jpg" alt="The view down the side of a booster at a landing barge" loading="lazy">
+        <div class="caption">Liftoff: the booster comes home</div>
+    </div>
+
+    <div class="slide fade">
+        <img src="images/killweb-clean-sweep.jpg" alt="A crewed space station and a recycler over the ocean with debris drifting in" loading="lazy">
         <div class="caption">Clean Sweep: debris on course for the station</div>
     </div>
 
     <div class="slide fade">
-        <img src="images/killweb-lifeline.jpg" alt="A docking view of a tumbling freighter above the planet" loading="lazy">
-        <div class="caption">Lifeline: closing on a spinning freighter</div>
-    </div>
-
-    <div class="slide fade">
-        <img src="images/cad-tube-uas.jpg" alt="LE-SR tube-launched UAS study, exterior CAD render">
+        <img src="images/cad-tube-uas.jpg" alt="LE-SR tube-launched UAS study, exterior CAD render" loading="lazy">
         <div class="caption">LE-SR tube-launched UAS study</div>
     </div>
 
     <div class="slide fade">
-        <img src="images/cad-cca.jpg" alt="FQ-44A collaborative combat aircraft study, clean configuration CAD render">
+        <img src="images/cad-cca.jpg" alt="FQ-44A collaborative combat aircraft study, clean configuration CAD render" loading="lazy">
         <div class="caption">FQ-44A study, clean configuration</div>
     </div>
 
     <div class="slide fade">
-        <img src="images/cad-helicopter.jpg" alt="Shade-X quiet ISR helicopter concept, CAD render">
+        <img src="images/cad-helicopter.jpg" alt="Shade-X quiet ISR helicopter concept, CAD render" loading="lazy">
         <div class="caption">Shade-X helicopter concept (original design)</div>
     </div>
 
     <div class="slide fade">
-        <img src="images/anatomy-helicopter-kit.jpg" alt="Isometric anatomy figure of the Shade-X helicopter field kit">
+        <img src="images/anatomy-helicopter-kit.jpg" alt="Isometric anatomy figure of the Shade-X helicopter field kit" loading="lazy">
         <div class="caption">Isometric anatomy: helicopter field kit</div>
     </div>
 
     <div class="slide fade">
-        <img src="images/anatomy-launch-deck.jpg" alt="Isometric anatomy figure of the LE-SR launch test deck">
+        <img src="images/anatomy-launch-deck.jpg" alt="Isometric anatomy figure of the LE-SR launch test deck" loading="lazy">
         <div class="caption">Isometric anatomy: launch test deck</div>
     </div>
 
@@ -156,6 +210,14 @@
     <span class="dot" onclick="currentSlide(12)"></span>
     <span class="dot" onclick="currentSlide(13)"></span>
     <span class="dot" onclick="currentSlide(14)"></span>
+    <span class="dot" onclick="currentSlide(15)"></span>
+    <span class="dot" onclick="currentSlide(16)"></span>
+    <span class="dot" onclick="currentSlide(17)"></span>
+    <span class="dot" onclick="currentSlide(18)"></span>
+    <span class="dot" onclick="currentSlide(19)"></span>
+    <span class="dot" onclick="currentSlide(20)"></span>
+    <span class="dot" onclick="currentSlide(21)"></span>
+    <span class="dot" onclick="currentSlide(22)"></span>
 </div>
 
         <!-- Slideshow JavaScript -->
@@ -211,7 +273,13 @@ function autoSlide() {
         <div class="project-detail-content">
             <section class="project-section">
                 <h2>Overview</h2>
-                <p>Kill Web is a real-time command game that runs in the browser. The player finds every track, identifies it, then pairs the right shooter, because nothing fires until a track is identified. It has nine campaign missions on the fictional Kestrel Coast, five pace levels that speed the enemy up faster than the player, and a Space tab with four hands-on missions about launches, relay networks, debris recovery and crew rescue. The same project documents three CAD assemblies modeled in Python, which you can orbit below in an exterior-only 3D viewer, and two interactive isometric anatomy figures. Every game value is fictional, and the published CAD shows exterior shape only.</p>
+                <p>Kill Web is one browser game in three tabs: Space, Sea and Land. Its 25 missions share one commander, one save and one hangar of 29 systems and craft. On land you command an air-defense network over a whole coast, where nothing fires until a track is identified, and one key puts you inside any system you command: a tower, a truck, an aircraft or an interceptor on its way. Other missions hand you the controls outright, of a racing drone, a patrol ship, a submarine, a hydrofoil, a reusable rocket and a rescue ship. It runs in any modern browser with nothing to install.</p>
+                <p>The same project documents three CAD assemblies modeled in Python, which you can orbit below in an exterior-only 3D viewer, and two interactive isometric anatomy figures. Every game value is fictional, and the published CAD shows exterior shape only.</p>
+                <div class="kw-three">
+                    <div class="kw-card"><img src="images/killweb-clean-sweep.jpg" alt="A crewed station and a recycler in orbit" loading="lazy"><div><h3>Space</h3><p>4 missions. Fly a rocket and land its booster, build a relay mesh, tow debris away from a crewed station, dock with a spinning freighter.</p></div></div>
+                    <div class="kw-card"><img src="images/killweb-storm-escort.jpg" alt="A patrol ship among freighters at night" loading="lazy"><div><h3>Sea</h3><p>6 missions. Escort, hide, hunt and rescue with a patrol ship, a submarine and a hydrofoil on a sea that carries all three.</p></div></div>
+                    <div class="kw-card"><img src="images/killweb-fpv.jpg" alt="Kestrel City from an aircraft" loading="lazy"><div><h3>Land</h3><p>15 missions. Nine command battles, each playable from above or through any system in first person, and six flights in a small, fast drone.</p></div></div>
+                </div>
             </section>
         </div>
 
@@ -227,26 +295,86 @@ function autoSlide() {
                 <a href="killweb/" class="project-detail-button" id="kwFull" target="_blank" rel="noopener">Play full size</a>
                 <span class="kw-addr" id="kwAddr">parth-patel.me/killweb</span>
             </div>
-            <p class="kw-hint">Plays in landscape with mouse, trackpad or touch. Right-click a hostile to engage (long-press on touch), N skips to the next raid, Space pauses. The Systems list on the campaign map picks what deploys, and the Space tab is at the top. On a phone or tablet, Play opens the full-size game, which goes full screen on your first tap; iPhone Safari can't do that for web pages, so there Install app on the title screen adds it to the Home Screen instead. Progress saves in your browser.</p>
+            <p class="kw-hint">Pick a tab, pick a pin, pick a pace. In a command mission, right-click a hostile to engage (long-press on touch) and press V, or tap FPV, to look out through a system. Everything is open from the start and progress saves in your browser. On a phone or tablet, Play opens the full-size game in landscape, which goes full screen on your first tap; iPhone Safari can't do that for web pages, so there Install app on the title screen adds it to the Home Screen instead.</p>
         </div>
 
         <div class="project-detail-content">
             <section class="project-section">
-                <h2>How the Game Works</h2>
-                <p>The simulation advances in fixed 0.25 s steps and never touches the DOM or WebGL, so the same code drives the browser game and a headless Node test harness. The client is 8,167 lines of JavaScript in 30 ES modules with no framework or build step. three.js renders each mission's 48 x 38 km map as a 640 x 507 height mesh under a 4,096 x 3,243 ground texture, with 1,491 to 6,377 instanced buildings per mission, all generated from the simulation's own terrain functions. Sound is synthesized at runtime, so the whole game is a 111-file, 43.1 MB static site.</p>
-                <p>Before a mission, a Systems list sets which of the 15 campaign systems deploy: everything, a chosen few, or the command node alone. The newest is Sunbird, a truck-mounted laser that burns down small drones and runs on charge instead of rounds.</p>
-                <p>Pace replaces unlock grinding: the full arsenal is available from mission 1, and at the top level raids arrive 1.75 times as often and fly 1.45 times as fast while friendly deployment speeds up by 1.4. A scripted commander plays every campaign mission headless at every pace with 10 fixed seeds; the 450-run sweep of November 2026, before the laser was added, won 92.7% overall (87.8% to 98.9% by pace), and median mission time fell from 36 to 22 game minutes between the first and fifth pace levels. The harness caught design faults before players did, including a convoy mission that got easier at higher pace.</p>
+                <h2>First Person</h2>
+                <p>Press V in any mission to go first person (the drones always are). In a command mission the view moves inside any system in the field: the mast camera of a sensor tower, the turret of the laser truck, a soldier's helmet, the nose of a helicopter or jet, or an interceptor closing on its target. You keep command from there. Tracks are boxed with their range, arrows point at the ones behind you, a bearing strip runs along the top, and one key each engages the track in view, drives or flies the system where you look, moves to the next system, rides along with a shot, or switches to a thermal picture. If a system drops off the mesh its picture breaks up, and if it is lost you move to the next one.</p>
+                <div class="kw-pair">
+                    <figure><img src="images/killweb-ride.jpg" alt="Riding along with an interceptor toward a boxed track" loading="lazy"><figcaption>Riding along with a Mallet interceptor, 4.4 km from its track, with an FQ-44A overhead.</figcaption></figure>
+                    <figure><img src="images/killweb-thermal.jpg" alt="A thermal picture from a sensor tower at night with several tracks boxed" loading="lazy"><figcaption>Static Night through a tower's thermal camera.</figcaption></figure>
+                </div>
+                <p>At eye level the same terrain that serves the view from above gets close-up detail: grain in the soil, grass, up to 13,000 trees planted wherever the ground map shows forest or hedgerow, windows on the buildings and clouds in the sky. At sea V moves you to the bridge, the wheelhouse or the submarine's sail; in space, to the rocket's nose, the booster's landing camera, one of your own satellites or the cockpit of the tug.</p>
             </section>
 
             <section class="project-section">
-                <h2>Space Missions</h2>
+                <h2>How the Game Works</h2>
+                <p>The command simulation advances in fixed 0.25 s steps and never touches the page or WebGL, so the same code drives the browser game and a headless test harness. three.js renders each command mission's 48 x 38 km map as a 640 x 507 height mesh under a 4,096 x 3,243 ground texture, with 1,491 to 6,377 instanced buildings, all generated from the simulation's own terrain functions. Every mission you fly or sail runs at 60 steps per second in one shared runner, and each brings its own simulation, view and controls.</p>
+                <p>The client is 10,533 lines of JavaScript in 58 files with no framework and no build step, and the whole game is a 151-file, 43.8 MB static site. Sound and music are synthesized at runtime. Five pace levels scale every mission: in the command missions, raids at the top level arrive 1.75 times as often and fly 1.45 times as fast, while friendly deployment speeds up by 1.4.</p>
+                <h3 class="kw-sub">Drones</h3>
+                <p>Assist mode turns where you point and holds itself up. Acro mode gives raw rotation rates, thrust and gravity, the way a racing drone flies. Buildings, rocks and train cars are stored as distance functions in a hashed grid of 12 m cells, and one query, the distance and direction to the nearest surface, answers for collisions, scrapes and Flow: passing within 3.4 m at more than 17 m/s fills a meter, and 60 of its 100 points buy a burst that clears shots and hits every machine within 36 m. The safe line is never the strongest one.</p>
+                <h3 class="kw-sub">The sea</h3>
+                <p>The sea is a sum of seven waves, each about two thirds the length of the one before and moving at the speed deep water gives that length. The sum runs twice: on the graphics card for the picture, and in JavaScript for everything that floats, so the waves you see are the waves that lift the hull. Under water, speed makes noise and noise brings hunters: a patrol hears the submarine at about 100 m when cruising and about 200 m at full boost, never through rock.</p>
+                <h3 class="kw-sub">Space</h3>
+                <p>The space missions fly over a ray-traced planet with clouds and city lights. All of it is civil work: nothing in orbit is ever aimed at a satellite or a crew, and every system up there acts only on debris, weather, glitches, fuel and air. Six space craft fly only in that tab.</p>
+                <h3 class="kw-sub">One arsenal</h3>
+                <p>A Systems list sets which of the 15 campaign systems deploy in a command mission: everything, a chosen few, or the command node alone. In missions you fly or sail, the same list sets what you can call in, and each system does a job written for that mission. A sensor tower marks machines in a fight, widens the gates in a race, finds hikers over a forest fire and hunters under the ice, and solves the wind during a launch.</p>
+            </section>
+
+            <section class="project-section">
+                <h2>Missions</h2>
+                <h3 class="kw-sub">Land: command</h3>
+                <p>Tripwire, Static Night, Corridor, Eyes Forward, Iron Coast, Long Reach, Convoy, Hive and Mothership: a campaign in three acts, from one outpost to the defense of Kestrel City.</p>
+                <h3 class="kw-sub">Land: drones</h3>
+                <ul class="feature-list">
+                    <li>First Pack: 14 gates through a derelict cement works, then six target drones.</li>
+                    <li>Red Line: two laps of a slot canyon against five rivals. Finish in the top three.</li>
+                    <li>Night Shift: four waves of raiders over a container port in the rain, three power yards to keep running.</li>
+                    <li>Firebreak: no gun. Scoop water from a lake, put out nine fires and find three groups of hikers.</li>
+                    <li>Runaway: a 13-car train with nobody aboard, six brake locks and 6.4 km of track.</li>
+                    <li>Inside Run: break a flying carrier's four emitters, fly in through the nose, break the core and get out.</li>
+                </ul>
+                <h3 class="kw-sub">Sea</h3>
+                <ul class="feature-list">
+                    <li>Harbor Run (patrol ship): bring a ferry out past fast boats, mines and a gun barge.</li>
+                    <li>Silent Strait (submarine): sink three listening posts among 17 chained mines without being heard.</li>
+                    <li>Storm Escort (patrol ship): keep four freighters afloat through 230 seconds of night storm.</li>
+                    <li>Under the Ice (submarine): find three hunters and then the Hagfish, with five gaps to breathe through.</li>
+                    <li>Mayday (hydrofoil): twelve people in the water, six seats, one hospital ship.</li>
+                    <li>Leviathan (patrol ship, then submarine): break a 130 m machine on the surface, then follow it down.</li>
+                </ul>
+                <h3 class="kw-sub">Space</h3>
                 <ul class="feature-list">
                     <li>Liftoff: fly a reusable rocket through 12 gates, put a relay in orbit, then land the booster on a barge.</li>
                     <li>Constellation: build a satellite mesh that keeps seven ground stations talking through glitches and a solar storm.</li>
                     <li>Clean Sweep: tow dead satellites to a recycler on a magnetic tether and keep debris off a crewed station.</li>
                     <li>Lifeline: time a transfer burn, match the spin of a tumbling freighter, dock and bring its crew home.</li>
                 </ul>
-                <p>Each mission has its own simulation, stepped at 60 Hz, and its own 3D view over a ray-traced planet. Six space craft fly only here. A tray calls in any of 22 systems from the hangar, each with a job written for that mission, and nothing in orbit is ever aimed at a satellite or a crew: systems act only on debris, weather, glitches, fuel and air. An autopilot flew 864 test runs with and without that support. Picking the best card won at least as many runs as no support in all 12 combinations of mission and pace, and raised Liftoff at the top pace from 18 wins in 24 to 24.</p>
+            </section>
+
+            <section class="project-section">
+                <h2>Controls</h2>
+                <div class="kw-tablewrap"><table class="kw-table">
+                    <thead><tr><th>Mission</th><th>Mouse and keys</th><th>Touch</th></tr></thead>
+                    <tbody>
+                        <tr><td>Command</td><td>Right-click a hostile to engage, Tab steps through tracks, B deploys a tower, N skips to the next raid, Space pauses, M opens the map</td><td>Long-press a hostile; buttons for the rest</td></tr>
+                        <tr><td>Command, in first person</td><td>V enters and leaves, drag looks, Q and E switch system, R engages, W goes where you look, G rides along, T is thermal, the wheel zooms</td><td>FPV button, then drag to look; buttons for the rest</td></tr>
+                        <tr><td>Drone</td><td>Mouse or arrow keys steer, click fires, Space boosts, Shift brakes, E sets off a burst</td><td>Left thumb steers; FIRE, BOOST, BRAKE and BURST</td></tr>
+                        <tr><td>Sea</td><td>Mouse looks and aims, click fires, W and S set speed, A and D turn, Shift boosts, E and Q use what each vessel carries, Space and C raise and dive the submarine</td><td>Left thumb for speed and rudder, drag on the right to look; buttons for the rest</td></tr>
+                        <tr><td>Space</td><td>Shown on screen in each mission</td><td>Stick and buttons on screen</td></tr>
+                        <tr><td>Any mission you fly or sail</td><td>V for first person, Tab opens the systems, X takes the one suggested, Esc pauses</td><td>Eye, SYSTEMS and pause buttons</td></tr>
+                    </tbody>
+                </table></div>
+                <p style="margin-top: 1rem">Gamepads work in the drone and sea missions. Settings has the Acro flight mode, picture quality and volume.</p>
+            </section>
+
+            <section class="project-section">
+                <h2>Testing</h2>
+                <p>Every mission has an autopilot that uses the player's own inputs or commands, so balance is measured rather than guessed. The command campaign was swept 450 times in November 2026, before the laser and the first-person view were added: 92.7% of runs won (87.8% to 98.9% by pace), and median mission time fell from 36 to 22 game minutes between the first and fifth pace levels.</p>
+                <p>In December 2026 the drone and sea missions were flown and sailed three times at every pace without upgrades: 163 wins in 180 runs, 107 of 108 at the first three levels and 26 of 36 at the fifth. With full upgrades and systems on call, the drone missions went from 27 wins in 36 to 36 in 36 at the two hardest levels. The space missions were flown 864 times: calling the best system at the right moment won at least as many runs as no support in all 12 combinations of mission and pace, and raised Liftoff at the top pace from 18 wins in 24 to 24.</p>
+                <p>Every screen and control, first person included, was also exercised by script with mouse, keys, emulated touch and an emulated gamepad at desktop, tablet and phone sizes. The game has not yet been tried on a physical phone or with a physical gamepad.</p>
             </section>
 
             <section class="project-section">
@@ -291,8 +419,8 @@ function autoSlide() {
             <section class="project-section">
                 <h2>Legal and Sourcing</h2>
                 <div class="kw-legal">
-                    <p>Kill Web and these studies are an unofficial, non-commercial fan project. They are not affiliated with, endorsed or sponsored by Anduril Industries, Inc. or any other company. Units and studies carry fictional codenames or public government designations and program names (such as FQ-44A, AGM-189A and AST), never company product names; places, people and game values are fictional.</p>
-                    <p>No company logos, photographs, documents or data are used. Game terrain, art, unit models and sound are generated by code in this project; two of the CAD models are representative studies of publicly shown aircraft, approximated from public photographs and published overall dimensions, and the public 3D viewers carry exterior geometry only; every performance value in the game is fictional, and hangar notes describe real-world classes of systems with links to public reporting. Third-party software: three.js (MIT License) and fonts under the SIL Open Font License. Built in AI-assisted development sessions with Claude (Anthropic). Questions or takedown requests: <a href="contact.html">contact</a>.</p>
+                    <p>Kill Web and these studies are an unofficial, non-commercial fan project. They are not affiliated with, endorsed or sponsored by Anduril Industries, Inc. or any other company. Units and studies carry fictional codenames or public government designations and program names (such as FQ-44A, AGM-189A and AST), never company product names; places, people and game values are fictional, and the machines you meet in the drone and sea missions have nobody aboard.</p>
+                    <p>No company logos, photographs, documents or data are used. Game terrain, the sea, art, models, music and sound are generated by code in this project, and mission pictures are screenshots of the game. Two of the CAD models are representative studies of publicly shown aircraft, approximated from public photographs and published overall dimensions, and the public 3D viewers carry exterior geometry only. Every performance value in the game is fictional, and hangar notes describe real-world classes of systems with links to public reporting. Third-party software: three.js (MIT License) and fonts under the SIL Open Font License. Built in AI-assisted development sessions with Claude (Anthropic). Questions or takedown requests: <a href="contact.html">contact</a>.</p>
                 </div>
             </section>
         </div>

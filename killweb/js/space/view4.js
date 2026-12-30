@@ -3,7 +3,7 @@ import { SpaceView, THREE, Puffs, plume, clamp, lerp, smooth, V as V3 } from './
 import * as MD from './models.js';
 import { ORBIT, D2R, damp } from './data.js';
 import { RescueSim, R1, R2, MU4 } from './sim4.js';
-import { fmtT } from './run.js';
+import { fmtT } from '../hands/data.js';
 
 const hyp = Math.hypot; const $id = (i) => document.getElementById(i);
 const ROT = (l) => `<svg width="30" height="30" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="${l ? 'Roll left' : 'Roll right'}" ${l ? '' : 'style="transform:scaleX(-1)"'}><path d="M6.5 9.5 A8 8 0 1 1 5 14.5 M6 4 V9.8 H11.8"/></svg>`;
@@ -19,6 +19,7 @@ export class View {
   dispose() { if (this.V) this.V.dispose(); this.V = null; }
   resize(w, h) { if (this.V) this.V.resize(w, h); }
   reset() { this.ph = null; this.fade = 0; this.shake = 0; this.flash = 0; this.puff.clear(); this.glow.clear(); while (this.rg.children.length) this.rg.remove(this.rg.children[0]); this.run.setPad('none', [['main', 'BURN', 1]]); this.run.step(0); this.run.mid('n4', ''); this.tips = {}; this.dockInfo = null; }
+  get firstNote() { return this.sim.phase === 'dock' ? 'You are already looking out of the window' : 'The docking camera comes on when you get there'; }
   begin() { const run = this.run; run.setKeys([['Space', 'transfer burn']]); run.coach(`Your path is the dashed arc. Press ${run.kb('Space', 'BURN')} when its far end meets the Marigold.`, 16); }
   quiet(e) { return ['phase', 'vent', 'kick'].includes(e.kind); }
   input(r) { const p = this.sim.phase; if (p === 'wait') return { tap: r.t([' ', 'Enter', 'main']) }; if (p === 'dock') return { x: r.x, y: r.y, z: (r.h(['r', 'fwd']) ? 1 : 0) - (r.h(['f', 'back']) ? 1 : 0), roll: (r.h(['q', 'rl']) ? 1 : 0) - (r.h(['e', 'rr']) ? 1 : 0), main: r.h([' ', 'main']) }; if (p === 'spin') return { main: r.h([' ', 'main']), alt: r.h(['s', 'ArrowDown', 'alt']) }; return {}; }

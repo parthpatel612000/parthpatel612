@@ -1,10 +1,13 @@
-// Kill Web: between missions. Campaign map and commander, briefing and loadout, hangar and upgrades, debrief.
+// Kill Web: between missions. The Land tab with its map and commander, briefing and loadout, hangar and upgrades, debrief.
 import { esc, fmtN, icon, Rules } from './app.js';
 import { SysMenu } from './systems.js';
+import { DOMAINS, MISSION, HandsRules } from './hands/data.js';
+import { pace, card, bind, list, handsList, reveal, foot } from './hands/side.js';
 
 const KW = window.KW;
 const $ = (id) => document.getElementById(id);
-// mission pins on the theater map, as fractions of the map image
+const FP = DOMAINS.fp.missions;
+// command mission pins on the theater map, as fractions of the map image. The first-person ones are in hands/data.js
 const PIN = { m1: [0.1276, 0.7739], m2: [0.2918, 0.7244], m3: [0.6827, 0.7597], m4: [0.3408, 0.5348], m5: [0.8776, 0.8163], m6: [0.5847, 0.3086], m7: [0.8408, 0.5489], m8: [0.3898, 0.1684], m9: [0.4918, 0.7962] };
 const FRONT = [[0, 0.3941], [0.2439, 0.3378], [0.439, 0.4364], [0.6097, 0.4645], [0.7804, 0.3801], [1, 0.3097]];
 const CHECK = '<svg width="13" height="13" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="#8edb8e" stroke-width="1.8"><path d="M2 6.5 L5 9 L10 3"/></svg>';
@@ -46,27 +49,30 @@ function prodStats(P) {
   return out.slice(0, 5);
 }
 
+// things you fly or sail yourself: no autonomy model to train
+const CRAFT = new Set(['Drone', 'Vessel', 'Space']);
+
 export class Menus {
-  constructor(app) { this.app = app; this.selSkill = null; this.selMission = null; this.hgSel = 'menace'; }
+  constructor(app) { this.app = app; this.selSkill = null; this.sel = null; this.hgSel = 'menace'; }
   get p() { return this.app.profile; }
 
-  // ---------------------------------------------------------------- campaign
-  campaign() {
+  // ---------------------------------------------------------------- the Land tab
+  land() {
     const app = this.app, p = this.p;
     if (!p) return app.title();
-    if (p.pendingChoice) { app.show('campaign'); this.renderCampaign(); return app.choiceDlg(p.pendingChoice, () => this.campaign()); }
-    app.show('campaign');
-    if (app.settings.music && app.musicOn !== 'menu') { app.audio.music(true, 'menu'); app.musicOn = 'menu'; }
-    app.audio.ambient(false);
-    this.renderCampaign();
+    app.show('land');
+    this.renderLand();
+    if (p.pendingChoice) app.choiceDlg(p.pendingChoice, () => this.land());
   }
-  renderCampaign() {
-    const p = this.p;
-    const wins = KW.MISSIONS.filter((m) => p.done[m.id] && p.done[m.id].best === 'win').length;
-    $('cmpProg').textContent = `${wins} of 9 missions · ${p.difficulty[0].toUpperCase() + p.difficulty.slice(1)}`;
+  renderLand() {
+    const p = this.p, wins = KW.MISSIONS.filter((m) => p.done[m.id] && p.done[m.id].best === 'win').length, fp = HandsRules.wins(p, 'fp');
+    $('cmpProg').textContent = `${wins + fp} of ${KW.MISSIONS.length + FP.length} missions won`;
     this.renderTheater();
     this.renderSide();
   }
+  // the mission on the card: whatever was picked, otherwise the next command mission, then the next flight
+  picked() { const p = this.p; return this.sel || Rules.nextUp(p) || HandsRules.nextUp(p, 'fp') || null; }
+  select(id) { this.app.audio.ui(); this.sel = id; this.renderSide(); if (this.drawPins) this.drawPins(); reveal($('cmpSide')); }
   renderTheater() {
     const p = this.p, th = $('theater');
     const fi = Rules.frontier(p);
@@ -74,8 +80,9 @@ export class Menus {
     const shift = p.ended ? -0.02 : act === 1 ? 0.12 : act === 2 ? 0.06 : 0;
     th.innerHTML = `<div class="map" id="thMap"><img src="assets/theater.jpg" alt="Relief map of the Kestrel Coast: farmland and towns along the southern shore, Vanta-held highlands to the north"><svg id="thSvg"></svg></div>
       <div class="legend panel"><span class="lbl">THEATER · KESTREL COAST</span>
-      <span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="rgba(13,30,44,0.9)" stroke="#6cc6ff" stroke-width="2"/></svg>Mission complete</span>
-      <span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="rgba(255,181,71,0.25)" stroke="#ffb547" stroke-width="2"/></svg>Next mission</span>
+      <span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="rgba(255,181,71,0.25)" stroke="#ffb547" stroke-width="2"/></svg>Command mission</span>
+      <span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 L15 8 L8 15 L1 8 Z" fill="rgba(255,181,71,0.25)" stroke="#ffb547" stroke-width="2"/></svg>First-person mission</span>
+      <span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="rgba(13,30,44,0.9)" stroke="#6cc6ff" stroke-width="2"/></svg>Won</span>
       <span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 12 L6 6 L10 9 L15 3" fill="none" stroke="#ff6b5e" stroke-width="2" stroke-dasharray="4 2"/></svg>Line of contact</span></div>`;
     const map = $('thMap');
     const fit = () => {
@@ -88,7 +95,7 @@ export class Menus {
       const [fx, fy] = PIN[Rules.nextUp(p) || 'm9'] || [0.5, 0.6];
       const left = Math.min(0, Math.max(W - w, W / 2 - fx * w)), top = Math.min(0, Math.max(H - h, H * 0.55 - fy * h));
       map.style.left = left + 'px'; map.style.top = top + 'px';
-      draw(w, h);
+      this.drawPins = () => draw(w, h); draw(w, h);
     };
     const draw = (w, h) => {
       const svg = $('thSvg');
@@ -100,29 +107,19 @@ export class Menus {
       s += `<path d="${fpath}" fill="none" stroke="#ff6b5e" stroke-width="2.2" stroke-dasharray="12 5"/>`;
       s += `<text x="${w * 0.66}" y="${h * (0.2 + shift * 0.5)}" font-family="Barlow Semi Condensed, sans-serif" font-weight="700" font-size="13" letter-spacing="3" fill="#ffb3ab" stroke="#0b0f12" stroke-width="3" paint-order="stroke">VANTA-HELD HIGHLANDS</text>`;
       s += `<text x="${w * 0.57}" y="${h * 0.965}" font-family="Barlow Semi Condensed, sans-serif" font-style="italic" font-size="13" letter-spacing="2" fill="#cfe4f2" fill-opacity="0.75" stroke="#0b0f12" stroke-width="3" paint-order="stroke">KESTREL SOUND</text>`;
-      KW.MISSIONS.forEach((m, i) => {
-        const [fx, fy] = PIN[m.id], x = fx * w, y = fy * h;
-        const d = p.done[m.id], isNext = m.id === Rules.nextUp(p), locked = false;
-        if (isNext) s += `<circle cx="${x}" cy="${y}" r="20" fill="none" stroke="#ffb547" stroke-opacity="0.35" stroke-width="6"><animate attributeName="r" values="16;22;16" dur="2.4s" repeatCount="indefinite"/></circle>`;
-        const st = isNext ? 'stroke="#ffb547" fill="rgba(255,181,71,0.25)"' : d && d.best === 'win' ? 'stroke="#6cc6ff" fill="rgba(13,30,44,0.9)"' : locked ? 'stroke="#55606a" fill="rgba(13,18,22,0.85)"' : 'stroke="#ffb547" fill="rgba(13,18,22,0.85)"';
-        s += `<circle cx="${x}" cy="${y}" r="${isNext ? 12 : 10}" stroke-width="2.2" ${st}/>`;
-        s += `<text x="${x}" y="${y + 3.5}" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="700" fill="${locked ? '#7c8791' : isNext ? '#ffe2b5' : '#d7efff'}" text-anchor="middle">${i + 1}</text>`;
-      });
+      const up = Rules.nextUp(p), fup = HandsRules.nextUp(p, 'fp'), on = this.picked(), all = KW.MISSIONS.map((m, i) => ({ id: m.id, n: i + 1, name: m.name, place: m.place, at: PIN[m.id], d: p.done[m.id], next: m.id === up })).concat(FP.map((m) => ({ id: m.id, n: m.n, name: m.name, place: m.place, at: m.pin, d: HandsRules.of(p, m.id), next: m.id === fup, fp: true })));
+      for (const q of all) {
+        const x = q.at[0] * w, y = q.at[1] * h, won = q.d && q.d.best === 'win', sel = q.id === on, r = sel ? 13 : 10.5, col = won && !sel ? '#6cc6ff' : '#ffb547', shape = (k, a) => (q.fp ? `<path d="M${x} ${y - k * 1.22} L${x + k * 1.22} ${y} L${x} ${y + k * 1.22} L${x - k * 1.22} ${y} Z" ${a}/>` : `<circle cx="${x}" cy="${y}" r="${k}" ${a}/>`);
+        if (sel) s += shape(r + 6, 'fill="rgba(255,181,71,0.22)" stroke="none"'); else if (q.next && !q.fp) s += `<circle cx="${x}" cy="${y}" r="17" fill="none" stroke="#ffb547" stroke-opacity="0.35" stroke-width="5"><animate attributeName="r" values="14;19;14" dur="2.4s" repeatCount="indefinite"/></circle>`;
+        s += shape(r, `stroke="${col}" stroke-width="2.2" fill="${sel ? '#ffb547' : won ? 'rgba(13,30,44,0.92)' : 'rgba(13,18,22,0.88)'}"`) + `<text x="${x}" y="${y + 3.5}" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="700" fill="${sel ? '#1a1206' : won ? '#d7efff' : '#ffe2b5'}" text-anchor="middle">${q.n}</text>`;
+      }
       svg.innerHTML = s;
       map.querySelectorAll('.mlabel, .mpin').forEach((n) => n.remove());
-      KW.MISSIONS.forEach((m, i) => {
-        const [fx, fy] = PIN[m.id], x = fx * w, y = fy * h;
-        const d = p.done[m.id], locked = false;
-        const lab = document.createElement('div'); lab.className = 'mlabel';
-        lab.style.left = (x + 16) + 'px'; lab.style.top = (y - 14) + 'px';
-        lab.innerHTML = `<b style="color:${locked ? '#8692a0' : '#e8edf1'}">${esc(m.name.toUpperCase())}</b><span>${esc(m.place)}${d && d.best === 'win' ? ` · bonus ${d.bonus}/${d.bonusMax} · pace ${d.pace || 1}/5` : locked ? ' · locked' : ''}</span>`;
-        map.appendChild(lab);
-        const pin = document.createElement('button'); pin.className = 'mpin'; pin.type = 'button';
-        pin.style.left = x + 'px'; pin.style.top = y + 'px'; pin.disabled = locked;
-        pin.setAttribute('aria-label', `Mission ${i + 1}, ${m.name}`);
-        pin.onclick = () => { this.app.audio.ui(); this.selMission = m.id; this.renderSide(); };
-        map.appendChild(pin);
-      });
+      for (const q of all) {
+        const x = q.at[0] * w, y = q.at[1] * h, won = q.d && q.d.best === 'win', lab = document.createElement('div'); lab.className = `mlabel${q.id === on ? ' sel' : ''}${q.at[2] ? ' flip' : ''}`;
+        lab.style.left = (x + (q.at[2] ? -17 : 17)) + 'px'; lab.style.top = (y - 14) + 'px'; lab.innerHTML = `<b>${esc(q.name.toUpperCase())}</b><span>${esc(q.place)}${won ? ` · pace ${q.d.pace || 1}/5` : ''}</span>`; map.appendChild(lab);
+        const pin = document.createElement('button'); pin.className = 'mpin'; pin.type = 'button'; pin.style.left = x + 'px'; pin.style.top = y + 'px'; pin.setAttribute('aria-label', `${q.fp ? 'First-person' : 'Command'} mission ${q.n}, ${q.name}`); pin.onclick = () => this.select(q.id); map.appendChild(pin);
+      }
     };
     requestAnimationFrame(fit);
     if (this.thRO) this.thRO.disconnect();
@@ -132,9 +129,7 @@ export class Menus {
     const p = this.p, app = this.app;
     const need = Rules.xpToNext(p.level);
     const bonus = Object.values(p.done).reduce((a, d) => a + (d.bonus || 0), 0), bonusMax = KW.MISSIONS.reduce((a, m) => a + m.objectives.filter((o) => o.bonus).length, 0);
-    const upId = Rules.nextUp(p);
-    const sel = this.selMission && this.selMission !== upId ? KW.MISSION[this.selMission] : null;
-    const md = sel || (upId ? KW.MISSION[upId] : null);
+    const at = this.picked(), md = KW.MISSION[at], fly = MISSION[at], upId = Rules.nextUp(p);
     let h = `<section class="panel card" aria-label="Commander">
       <div class="cmdr"><div class="badge-w6">W6</div><div style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:0"><span style="font-weight:700;font-size:16px;letter-spacing:0.1em">WARDEN-6</span><span class="dim" style="font-size:12px">Commander, Task Force Warden</span></div>
       <div style="text-align:right"><div class="lbl">LEVEL</div><div class="mono" style="font-size:22px;font-weight:600">${p.level}</div></div></div>
@@ -142,20 +137,22 @@ export class Menus {
       <div style="display:flex;justify-content:space-between;font-size:11.5px" class="dim"><span class="mono">${fmtN(p.xp)} / ${fmtN(need)} XP</span><span>${p.level >= KW.MAX_LEVEL ? 'Max level' : 'Level ' + (p.level + 1) + ' at +' + fmtN(need - p.xp)}</span></div></div>
       <div class="statgrid"><div class="stat"><span class="v">${fmtN(p.credits)}</span><span class="k">CREDITS</span></div><div class="stat"><span class="v" style="color:${p.sp ? 'var(--amber)' : 'inherit'}">${p.sp}</span><span class="k">SKILL PTS</span></div>
       <div class="stat"><span class="v">${p.trust}</span><span class="k">CIVIC TRUST</span></div><div class="stat"><span class="v">${bonus}/${bonusMax}</span><span class="k">BONUS</span></div></div></section>`;
-    if (md) {
+    if (fly) h += card(p, fly);
+    else if (md) {
       const i = Rules.idx(md.id), d = p.done[md.id];
       const replay = d && d.best === 'win';
       h += `<section class="panel card next" aria-label="Mission">
-        <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lbl" style="color:${replay ? 'var(--f)' : 'var(--amber)'}">${replay ? 'REPLAY' : 'NEXT'} · ACT ${md.act}${i === 8 ? ' · FINALE' : ''}</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lbl" style="color:${replay ? 'var(--f)' : 'var(--amber)'}">${replay ? 'REPLAY' : md.id === upId ? 'NEXT' : 'OPEN'} · COMMAND ${i + 1} OF ${KW.MISSIONS.length} · ACT ${md.act}</span></div>
         <h2>M${i + 1} · ${esc(md.name.toUpperCase())}</h2><span class="dim" style="font-size:12.5px;margin-top:-6px">${esc(md.place)}${md.night ? ' · night' : ''}${d && d.time ? ' · best ' + fmtT(d.time) : ''}</span>
         <span class="dim" style="font-size:13.5px">${esc(md.sum || '')}</span>
-        ${this.paceLadder(d)}
+        ${pace(p.pace || 1, (d && d.best === 'win' && (d.pace || 1)) || 0, 'data-cpace')}
         ${SysMenu.html(p)}
-        <div class="row"><button class="btn primary big" type="button" id="cDeploy" style="flex:1">${replay ? 'REPLAY' : 'DEPLOY'} · PACE ${p.pace || 1}</button>${sel ? '<button class="btn big" type="button" id="cBack">Recommended</button>' : ''}</div></section>`;
+        <button class="btn primary big" type="button" id="cDeploy">DEPLOY · PACE ${p.pace || 1}</button></section>`;
     } else {
       const e = Rules.ending(p);
       h += `<section class="panel card next"><span class="lbl" style="color:var(--n)">CAMPAIGN COMPLETE</span><h2>${esc(e.title.toUpperCase())}</h2><span class="quote">${esc(e.text)}</span><span class="dim" style="font-size:12.5px">Pick any mission on the map to replay it.</span></section>`;
     }
+    h += list('COMMAND', KW.MISSIONS.map((m, i) => ({ id: m.id, code: 'M' + (i + 1), name: m.name, place: m.place })), at, (m) => { const d = p.done[m.id]; return d && d.best === 'win' ? `Won at pace ${d.pace || 1}` : m.place; }) + handsList(p, 'fp', 'FIRST PERSON', at);
     // skills
     h += `<section class="panel card" aria-label="Mesh skills"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lbl">MESH SKILLS</span><span class="mono" style="font-size:11px;color:${p.sp ? 'var(--amber)' : 'var(--fg3)'}">${p.sp} point${p.sp === 1 ? '' : 's'} to spend</span></div><div class="skills">`;
     for (const b of KW.BRANCHES) {
@@ -174,28 +171,19 @@ export class Menus {
         <div class="row"><button class="btn primary sm" type="button" id="skTake" ${can ? '' : 'disabled'}>TRAIN · 1 POINT</button></div></div>`;
     }
     h += '</section>';
-    h += `<div class="row"><button class="btn" type="button" data-go="hangar" style="flex:1">Hangar and upgrades</button><button class="btn" type="button" data-go="title">Title</button></div>`;
-    $('cmpSide').innerHTML = h;
-    SysMenu.shut(); SysMenu.bind($('cmpSide'), p, md);
+    const el = $('cmpSide'), top = el.scrollTop; el.innerHTML = h + foot; el.scrollTop = top;
+    if (fly) bind(el, p, fly, () => this.renderSide()); else { SysMenu.shut(); SysMenu.bind(el, p, md); }
+    el.querySelectorAll('[data-sm]').forEach((b) => { b.onclick = () => this.select(b.dataset.sm); });
     const dep = $('cDeploy'); if (dep) dep.onclick = () => { app.audio.confirm(); this.deploy(md.id); };
     $('cmpSide').querySelectorAll('[data-cpace]').forEach((b) => b.onclick = () => { app.audio.ui(); p.pace = +b.dataset.cpace; app.save(); this.renderSide(); });
-    const bk = $('cBack'); if (bk) bk.onclick = () => { app.audio.ui(); this.selMission = null; this.renderSide(); };
     $('cmpSide').querySelectorAll('[data-sk]').forEach((b) => b.onclick = () => { app.audio.ui(); this.selSkill = b.dataset.sk; this.renderSide(); });
     const tk = $('skTake'); if (tk) tk.onclick = () => { if (!Rules.canTakeSkill(p, ss)) return; p.skills[ss.id] = (p.skills[ss.id] || 0) + 1; p.sp--; app.save(); app.audio.confirm(); this.renderSide(); };
-  }
-
-  paceLadder(d) {
-    const p = this.p, PL = KW.PACE || [], cur = PL[(p.pace || 1) - 1] || PL[0], best = (d && d.best === 'win' && (d.pace || 1)) || 0;
-    if (!cur) return '';
-    return `<div class="pace-side"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lbl">PACE LEVEL</span><span class="mono dim" style="font-size:11px">${best ? 'best cleared ' + best + '/5' : 'not cleared yet'}</span></div>
-      <div class="pace"><div class="seg" role="radiogroup" aria-label="Pace level">${PL.map((q) => `<button type="button" class="pl l${q.lv}${q.lv <= best ? ' won' : ''}" data-cpace="${q.lv}" role="radio" aria-checked="${q.lv === cur.lv}" title="${esc(q.name)}">${q.lv}</button>`).join('')}</div>
-      <span class="pn"><b>${esc(cur.name.toUpperCase())}</b>${cur.reward > 1 ? ` <span>+${Math.round((cur.reward - 1) * 100)}%</span>` : ''}</span></div></div>`;
   }
 
   // ---------------------------------------------------------------- deploy: the full arsenal, briefing shown while the map loads
   async deploy(mid) {
     const app = this.app, p = this.p, def = KW.MISSION[mid];
-    if (!def || !p) return this.campaign();
+    if (!def || !p) return this.land();
     const lo = Rules.defaultLoadout(p, def);
     p.loadouts[def.id] = lo; app.save();
     const { Mission } = await import('./mission.js');
@@ -206,7 +194,7 @@ export class Menus {
   briefing(mid) { return this.deploy(mid); }
   briefingScreen(mid) {
     const app = this.app, p = this.p, def = KW.MISSION[mid];
-    if (!def) return this.campaign();
+    if (!def) return this.land();
     app.show('briefing');
     this.brfMid = mid;
     this.loadout = Rules.defaultLoadout(p, def);
@@ -301,8 +289,8 @@ export class Menus {
     app.show('hangar');
     if (pid) this.hgSel = pid;
     $('hgCredits').textContent = fmtN(p.credits);
-    $('hgProg').textContent = `${KW.FIELD.length + 1} campaign systems · ${KW.PRODUCTS.length - KW.FIELD.length - 1} more for space missions`;
-    const groups = [['Command', 'COMMAND'], ['Sense', 'SENSE'], ['Act', 'ACT'], ['Arsenal', 'ARSENAL'], ['Space', 'SPACE MISSIONS ONLY']];
+    $('hgProg').textContent = `${KW.FIELD.length + 1} systems, ${KW.PRODUCTS.length - KW.FIELD.length - 1} craft to fly and sail`;
+    const groups = [['Command', 'COMMAND'], ['Sense', 'SENSE'], ['Act', 'ACT'], ['Arsenal', 'ARSENAL'], ['Drone', 'LAND · FIRST-PERSON DRONES'], ['Vessel', 'SEA · VESSELS'], ['Space', 'SPACE · CRAFT']];
     let h = '';
     for (const [cat, name] of groups) {
       h += `<span class="grp">${name}</span>`;
@@ -317,6 +305,7 @@ export class Menus {
     if (!this.bp) {
       try { const { Blueprint } = await import('./blueprint.js'); this.bp = new Blueprint($('bp')); } catch (e) { console.warn(e); }
     }
+    { const on = $('hgList').querySelector('[aria-pressed="true"]'); if (on) on.scrollIntoView({ block: 'nearest' }); }
     if (this.bp) this.bp.show(this.hgSel);
     this.renderProduct();
   }
@@ -330,6 +319,7 @@ export class Menus {
       <p>${esc(P.desc)}</p>
       <div class="real"><span class="lbl" style="font-size:10px">REAL-WORLD CLASS</span><p style="margin:0">${esc(P.real)} Game values are fictional.</p><div class="row" style="gap:12px">${(P.src || []).map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener" style="font-size:12px">Source: ${esc(t.split(', ').slice(-1)[0])}</a>`).join('')}</div></div>`;
     let h = '';
+    if (P.cat === 'Drone') { const on = HandsRules.frame(p) === P.id; h += `<div class="tier ${on ? 'own' : ''}"><span class="t">${on ? 'IN USE' : 'READY'}</span><div><div class="d1">${on ? 'Your drone' : 'Ready to fly'}</div><div class="d2">Flies all six first-person missions.</div></div><span class="c"></span></div>${on ? '' : '<button class="btn big" type="button" id="hgFly">FLY THIS DRONE</button>'}`; }
     if (!av) {
       h = `<span class="lbl">LOCKED</span><p style="margin:0;font-size:13.5px;color:#d6dde2;line-height:1.45">Task Force Warden receives ${esc(P.name)} at mission ${Rules.idx(P.unlock) + 1}, ${esc(KW.MISSION[P.unlock].name)}.</p>`;
     } else if (P.buy && !P.mk) {
@@ -351,7 +341,7 @@ export class Menus {
         if (mk < 3) { const c = Rules.mkCost(P, mk + 1); h += `<button class="btn primary big" type="button" id="hgUp" ${p.credits >= c ? '' : 'disabled'}>UPGRADE TO MK ${['II', 'III'][mk - 1]} · ${fmtN(c)} CREDITS</button>`; if (p.credits < c) h += `<span class="dim" style="font-size:12px">You need ${fmtN(c - p.credits)} more credits. Missions and bonus objectives pay credits.</span>`; }
       }
       const xp = p.model[P.id] || 0, lv = KW.modelLevel(xp), nxt = KW.MODEL_XP[lv + 1];
-      if (P.cat !== 'Space') h += `<div style="display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between"><span class="lbl">SOFTWARE BUILD</span><span class="mono" style="font-size:13px;color:var(--teal)">v1.${lv}</span></div>
+      if (!CRAFT.has(P.cat)) h += `<div style="display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between"><span class="lbl">SOFTWARE BUILD</span><span class="mono" style="font-size:13px;color:var(--teal)">v1.${lv}</span></div>
         <div class="builds">${Array.from({ length: 5 }, (_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('')}</div>
         <div style="display:flex;justify-content:space-between;font-size:11.5px" class="dim"><span class="mono">${xp}${nxt ? ' / ' + nxt : ''} model XP</span><span>${nxt ? 'v1.' + (lv + 1) + ' at ' + nxt : 'Latest build'}</span></div>
         <span class="dim" style="font-size:12px;line-height:1.4">Every engagement trains the autonomy model. ${P.beam ? 'Each build adds 5% to its burn rate.' : 'Each build adds 2.5% to its hit chance.'}</span></div>`;
@@ -359,6 +349,7 @@ export class Menus {
       h += `<div style="display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--line)"><span class="lbl">SERVICE RECORD</span><div class="statgrid" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="stat"><span class="v">${sv.sorties}</span><span class="k">MISSIONS</span></div><div class="stat"><span class="v">${sv.defeated}</span><span class="k">DEFEATED</span></div><div class="stat"><span class="v">${sv.lost}</span><span class="k">LOST</span></div></div></div>`;
     }
     $('hgSide').innerHTML = h;
+    const fl = $('hgFly'); if (fl) fl.onclick = () => { p.frame = P.id; app.save(); app.audio.confirm(); this.hangar(); };
     const up = $('hgUp'); if (up) up.onclick = () => { const c = Rules.mkCost(P, mk + 1); if (p.credits < c) return; p.credits -= c; p.mk[P.id] = mk + 1; app.save(); app.audio.confirm(); this.hangar(); };
     const buy = $('hgBuy'); if (buy) buy.onclick = () => { if (p.credits < P.buy) return; p.credits -= P.buy; p.owned[P.id] = true; app.save(); app.audio.confirm(); this.hangar(); };
   }
@@ -401,7 +392,7 @@ export class Menus {
     h += `<section class="panel card" style="grid-column:span 12" aria-label="Asset performance"><span class="lbl">ASSETS</span><div style="overflow-x:auto"><div class="tbl perf"><span class="h">ASSET</span><span class="h">SHOTS</span><span class="h">KILLS</span>
       ${rows.filter((r) => r.used || r.def).map((r) => `<span style="font-weight:600">${esc(r.name)}</span><span class="mono">${r.used}</span><span class="mono">${r.def}</span>`).join('')}</div></div></section>`;
     const nxt = rep.win ? (Rules.nextUp(p) || null) : null;
-    h += `<div class="db-actions"><button class="btn big" type="button" data-go="hangar">Hangar</button><button class="btn big" type="button" id="dbGo">Campaign map</button>${rep.win ? '' : '<button class="btn primary big" type="button" id="dbRetry2">Retry mission</button>'}${rep.win && (rep.pace || 1) < (KW.PACE || []).length ? `<button class="btn big" type="button" id="dbUp">Replay at pace ${(rep.pace || 1) + 1}</button>` : ''}${nxt ? `<button class="btn primary big" type="button" id="dbNext">Next: M${Rules.idx(nxt) + 1} ${esc(KW.MISSION[nxt].name)}</button>` : ''}</div>`;
+    h += `<div class="db-actions"><button class="btn big" type="button" data-go="hangar">Hangar</button><button class="btn big" type="button" id="dbGo">Land missions</button>${rep.win ? '' : '<button class="btn primary big" type="button" id="dbRetry2">Retry mission</button>'}${rep.win && (rep.pace || 1) < (KW.PACE || []).length ? `<button class="btn big" type="button" id="dbUp">Replay at pace ${(rep.pace || 1) + 1}</button>` : ''}${nxt ? `<button class="btn primary big" type="button" id="dbNext">Next: M${Rules.idx(nxt) + 1} ${esc(KW.MISSION[nxt].name)}</button>` : ''}</div>`;
     $('dbGrid').innerHTML = h;
     this.drawAfterMap(def, sim, extra);
     const retry = () => { app.audio.confirm(); this.deploy(def.id); };
@@ -412,7 +403,7 @@ export class Menus {
       const after = () => { if (p.ended && rep.win && !p.endSeen) { p.endSeen = true; app.save(); app.endingDlg(then); } else then(); };
       if (p.pendingChoice) app.choiceDlg(p.pendingChoice, after); else after();
     };
-    $('dbGo').onclick = () => go(() => this.campaign());
+    $('dbGo').onclick = () => go(() => { this.sel = null; this.land(); });
     if ($('dbNext')) $('dbNext').onclick = () => go(() => this.deploy(nxt));
     if ($('dbUp')) $('dbUp').onclick = () => go(() => { p.pace = Math.min((KW.PACE || []).length, (rep.pace || 1) + 1); app.save(); this.deploy(def.id); });
     if (rep.win) app.audio.win(); else app.audio.lose();

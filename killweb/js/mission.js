@@ -1,4 +1,5 @@
 // Kill Web: a mission in progress. Game loop with automatic tempo, camera input, HUD, cards, commands, coach, ending.
+import { Fpv } from './fpv.js';
 import { World } from './world.js';
 import { Overlay, affOf, isAir, trackName, unitStatus, fmtT, fmtMS, SYM, COL } from './overlay.js';
 import { esc, Rules, LOGO } from './app.js';
@@ -55,7 +56,7 @@ function patch(el, sig, html, fields) {
 }
 
 export class Mission {
-  constructor(app) { this.app = app; this.built = false; this.running = false; this.keys = {}; }
+  constructor(app) { this.app = app; this.built = false; this.running = false; this.keys = {}; this.fpv = new Fpv(this); this.calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
 
   // ---------------------------------------------------------------- lifecycle
   async start(def, loadout, autonomy) {
@@ -87,7 +88,7 @@ export class Mission {
       await this.world.load(def, `assets/${def.id}/`, (f) => { const b = $('mLoadBar'); if (b) b.style.width = Math.round(5 + f * 95) + '%'; });
     } catch (e) {
       console.error(e);
-      const l = $('mBriefGo'); if (l) { l.textContent = 'Could not load. Back'; l.disabled = false; l.onclick = () => app.menus.campaign(); }
+      const l = $('mBriefGo'); if (l) { l.textContent = 'Could not load. Back'; l.disabled = false; l.onclick = () => app.menus.land(); }
       return;
     }
     this.buildMinimap();
@@ -102,7 +103,7 @@ export class Mission {
   showBriefing() {
     const def = this.def, i = Rules.idx(def.id);
     const objs = def.objectives.filter((o) => !o.bonus).map((o) => `<div class="obj"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.6" fill="none" stroke="#6cc6ff" stroke-width="1.6"/></svg><span>${esc(o.label)}</span></div>`).join('');
-    const keys = this.coarse ? 'Long-press a hostile to engage' : 'Right-click a hostile to engage · N next raid · Space pause';
+    const keys = this.coarse ? 'Long-press a hostile to engage · FPV looks out through a system' : 'Right-click a hostile to engage · V first person · N next raid · Space pause';
     $('hud').insertAdjacentHTML('beforeend', `<div class="brief" id="mBrief"><div class="brief-in">
       <div class="bhead"><span class="lbl" style="color:var(--amber)">MISSION ${i + 1} OF 9${def.night ? ' · NIGHT' : ''}</span><h2>${esc(def.name.toUpperCase())}</h2><span class="bsum">${esc(def.sum || def.place)}</span></div>
       <div class="objs">${objs}</div>
@@ -151,10 +152,12 @@ export class Mission {
     this.app.audio.confirm();
     this.app.audio.ambient(true, this.def.night);
     this.renderHud(true);
+    if (!(this.app.profile.flags || {}).fpv) setTimeout(() => { if (this.running && this.started && !this.fpv.on) this.toast(this.coarse ? 'New: tap FPV to look through any system' : 'New: press V to look through any system'); }, 9000);
   }
   stop() {
     this.running = false;
     cancelAnimationFrame(this.raf);
+    this.fpv.reset();
     if (this.world) { try { this.world.dispose(); } catch (e) { /* ignore */ } this.world = null; }
     this.app.audio.ambient(false);
   }
@@ -199,7 +202,7 @@ export class Mission {
       }
     }
     const tp = this.tempo();
-    const target = this.skip && !this.hot ? SKIP : this.hot ? tp.hot : tp.quiet;
+    const target = this.skip && !this.hot ? SKIP : this.fpv.tempo(this.hot ? tp.hot : tp.quiet);
     this.autoSpeed += (target - this.autoSpeed) * (1 - Math.exp(-dtR * (target < this.autoSpeed ? 6 : 1.5)));
     const sp = this.effSpeed();
     if (sp > 0 && !sim.outcome) {
@@ -214,8 +217,8 @@ export class Mission {
       if (n >= 24) this.acc = 0;
     }
     if (sim.outcome && this.endT == null) { this.endT = now; this.banner(sim.outcome.win ? 'MISSION COMPLETE' : 'MISSION FAILED', sim.outcome.win ? '' : sim.outcome.reason, sim.outcome.win ? 'good' : 'bad', 4); }
-    const alpha = clamp(this.acc / STEP, 0, 1);
-    this.keysPan(dtR);
+    const alpha = clamp(this.acc / STEP, 0, 1); this.alpha = sp > 0 ? alpha : 1;
+    if (this.fpv.on) this.fpv.keys(this.keys, dtR); else this.keysPan(dtR);
     if (this.ui.follow != null) {
       const e = sim.byId(this.ui.follow);
       if (!e || !e.alive) this.ui.follow = null;
@@ -225,7 +228,7 @@ export class Mission {
     W.updateCamera(dtR);
     W.sync(sim, sp > 0 ? alpha : 1, dtR, this.ui);
     W.render();
-    if (this.started) this.overlay.draw(sim, this.ui, dtR); else this.overlay.clear();
+    if (this.fpv.on) this.fpv.draw(this.overlay, dtR); else if (this.started) this.overlay.draw(sim, this.ui, dtR); else this.overlay.clear();
     this.hudT -= dtR; this.mmT -= dtR;
     if (this.hudT <= 0) { this.hudT = 0.2; this.renderHud(); this.safeT = (this.safeT || 0) + 1; if (this.safeT % 5 === 0) this.updateSafe(); }
     if (this.mmT <= 0) { this.mmT = 0.25; this.drawMinimap(); }
@@ -387,7 +390,8 @@ export class Mission {
       </aside>
       <button class="rail panel" type="button" id="mRail" data-cmd="lcol" aria-label="Show mission panel"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2 L8 6 L4 10"/></svg><span class="rb h" id="railH">0</span><span class="rb">OBJ</span></button>
       <aside class="rcol"><section class="panel card-r" aria-label="Selection" id="mCard"></section></aside>
-      <div class="viewtog"><button type="button" data-cmd="view" data-v="3d" id="v3d" aria-pressed="true">3D</button><button type="button" data-cmd="view" data-v="map" id="vmap" aria-pressed="false">MAP</button></div>
+      <div class="viewtog"><button type="button" data-cmd="view" data-v="3d" id="v3d" aria-pressed="true">3D</button><button type="button" data-cmd="view" data-v="map" id="vmap" aria-pressed="false">MAP</button><button type="button" data-cmd="view" data-v="fpv" id="vfpv" aria-pressed="false" title="First person: look through a system">FPV</button></div>
+      <div class="fpvbar panel" id="mFpv" hidden></div>
       <button class="compass" type="button" data-cmd="north" aria-label="Face north" id="mCompass"><svg width="28" height="28" viewBox="0 0 30 30" aria-hidden="true" id="mCompassSvg"><path d="M15 3 L19 15 L15 13 L11 15 Z" fill="#ff6b5e"/><path d="M15 27 L19 15 L15 17 L11 15 Z" fill="#8a96a1"/><circle cx="15" cy="15" r="1.6" fill="#e8edf1"/></svg></button>
       <div class="dock" id="mDock"></div>
       <div class="ticker" id="mTicker"></div>
@@ -424,6 +428,7 @@ export class Mission {
       case 'auto': say(sim.setAutonomy(d.v)); this.renderTop(); break;
       case 'menu': this.pauseMenu(); break;
       case 'fullscreen': this.toggleFullscreen(); break;
+      case 'fpv': case 'fpvprev': case 'fpvnext': case 'fpvfire': case 'fpvride': case 'fpvir': case 'fpvgo': case 'fpvoff': this.fpv.cmd(c); break;
       case 'view': this.setView(d.v === 'toggle' ? (this.world.view.mode === 'map' ? '3d' : 'map') : d.v); app.audio.ui(); break;
       case 'north': this.world.goal = Object.assign(this.world.goal || {}, { yaw: 0 }); app.audio.ui(); break;
       case 'log': this.logDlg(); break;
@@ -501,10 +506,10 @@ export class Mission {
   }
   toggleFullscreen() { this.app.fsSet(!this.app.fsActive()); }
   setView(v) {
+    if (v === 'fpv') { if (this.fpv.on) this.fpv.off(); else this.fpv.cmd('fpv'); return; }
+    if (this.fpv.on) { this.fpv.off(v); return; }
     this.world.setMode(v);
-    const a = $('v3d'), b = $('vmap');
-    if (a) a.setAttribute('aria-pressed', String(v !== 'map'));
-    if (b) b.setAttribute('aria-pressed', String(v === 'map'));
+    this.fpv.tog();
   }
   modeCost(v) {
     const sim = this.sim, th = sim.friendlies().find((u) => u.type === 'thunder');
@@ -512,6 +517,7 @@ export class Mission {
   }
   setMode(m, d) {
     const ui = this.ui;
+    if (m && this.fpv.on) this.fpv.off();
     ui.mode = m; ui.modeArg = d ? { ...d } : null;
     const h = $('mHint');
     const T = { sunbird: KW.LASER.pick, move: 'Pick a point', build: 'Pick a free pad', altius: 'Pick an area', bolt: 'Pick a point', fury: 'Pick a patrol point', thunder: 'Pick a strike point', rockets: 'Pick a target point', thunderAltius: 'Pick an area', resupply: 'Pick an asset', marktrk: 'Pick a track' };
@@ -556,6 +562,8 @@ export class Mission {
   }
   select(id, center) {
     const ui = this.ui;
+    // in first person, picking a system means looking through it, and picking a track means looking at it
+    if (this.fpv.on) { const e = id != null ? this.sim.byId(id) : null; if (e && e.side === 'f') { if (e.T.kind !== 'site') this.fpv.enter(e.id); this.app.audio.ui(); this.renderHud(true); return; } this.fpv.lock = !!e; ui.sel = id; ui.opt = null; if (id != null) this.app.audio.ui(); this.renderHud(true); return; }
     if (ui.sel !== id) { ui.opt = null; if (ui.follow != null && ui.follow !== id) ui.follow = null; }
     ui.sel = id;
     if (id != null) this.app.audio.ui();
@@ -599,6 +607,7 @@ export class Mission {
       if (pinch && ptrs.size >= 2) {
         const [a, b] = [...ptrs.values()];
         const d = hyp(a.x - b.x, a.y - b.y), ang = Math.atan2(b.y - a.y, b.x - a.x), my = (a.y + b.y) / 2;
+        if (this.fpv.on) { this.fpv.zoom(pinch.d / Math.max(10, d)); pinch = { d, ang, my }; return; }
         if (pinch.d > 0) this.world.zoom(pinch.d / Math.max(10, d), (a.x + b.x) / 2, my);
         let da = ang - pinch.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
         this.world.orbit(-da, (my - pinch.my) * 0.004);
@@ -608,7 +617,8 @@ export class Mission {
       if (drag && ptrs.has(e.pointerId)) {
         const dx = x - drag.x, dy = y - drag.y;
         if (!drag.moved && hyp(x - drag.x0, y - drag.y0) > (drag.touch ? 9 : 5)) { drag.moved = true; clearTimeout(lp); if (drag.btn === 0) this.ui.follow = null; }
-        if (drag.moved) {
+        if (drag.moved && this.fpv.on) this.fpv.look(dx, dy);
+        else if (drag.moved) {
           if (drag.btn === 2 || drag.btn === 1 || e.shiftKey) this.world.orbit(-dx * 0.005, dy * 0.004);
           else if (drag.g0) { const g1 = this.world.pickGround(x, y); if (g1) this.world.panGround(drag.g0, g1); else this.world.panPixels(dx, dy); }
           else this.world.panPixels(dx, dy);
@@ -647,7 +657,7 @@ export class Mission {
       e.preventDefault();
       const [x, y] = pos(e);
       const dy = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
-      this.world.zoom(Math.exp(clamp(dy, -200, 200) * 0.0014), x, y);
+      if (this.fpv.on) this.fpv.zoom(Math.exp(clamp(dy, -200, 200) * 0.0016)); else this.world.zoom(Math.exp(clamp(dy, -200, 200) * 0.0014), x, y);
     }, { passive: false });
     document.addEventListener('fullscreenchange', () => setTimeout(() => { if (this.world) this.resize(); }, 120));
   }
@@ -667,6 +677,7 @@ export class Mission {
   }
   doubleClick(x, y) {
     const h = this.overlay.pick(x, y, this.touchUsed);
+    if (this.fpv.on) { if (h && h.kind === 'ent') this.select(h.id); return; }
     if (h && h.kind === 'ent') { this.select(h.id); this.ui.follow = h.id; const e = this.sim.byId(h.id); if (e) this.world.focus(e.x, e.y, Math.min(this.world.view.dist, 14000)); this.toast('Following'); }
     else { const g = this.world.pickGround(x, y); if (g) this.world.focus(g[0], g[1], this.world.view.dist * 0.6); }
   }
@@ -676,6 +687,7 @@ export class Mission {
     if (ui.mode) { this.setMode(null); return; }
     const h = this.overlay.pick(x, y, this.touchUsed);
     const tgt = h && h.kind === 'ent' ? sim.byId(h.id) : null;
+    if (this.fpv.on) { if (tgt && tgt.side !== 'f') { this.select(tgt.id); this.fpv.fire(); } return; }
     if (tgt && tgt.side !== 'f') { this.select(tgt.id); this.quickEngage(tgt); this.renderHud(true); return; }
     const sel = ui.sel != null ? sim.byId(ui.sel) : null;
     if (sel && sel.side === 'f' && sel.vmax) {
@@ -691,6 +703,7 @@ export class Mission {
     if (!$('modal').hidden) return;
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     const k = e.key;
+    if (this.fpv.on && this.fpv.key(e, down)) return;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D', 'q', 'e', 'Q', 'E', 'z', 'x', 'Z', 'X'].includes(k)) { this.keys[k.toLowerCase()] = down; if (down) this.ui.follow = null; e.preventDefault(); return; }
     if (!down) return;
     const sim = this.sim;
@@ -700,6 +713,7 @@ export class Mission {
     else if (k >= '1' && k <= '4') this.setSpeed([1, 2, 4, 8][+k - 1]);
     else if (k === 'n' || k === 'N') this.skipToRaid();
     else if (k === 'm' || k === 'M') this.setView(this.world.view.mode === 'map' ? '3d' : 'map');
+    else if (k === 'v' || k === 'V') this.cmd('fpv', {});
     else if (k === 'Escape') { if (this.ui.mode) this.setMode(null); else if (this.ui.sel != null) this.select(null); else this.pauseMenu(); }
     else if (k === 'Tab') {
       e.preventDefault();
@@ -743,6 +757,7 @@ export class Mission {
     this.renderCard();
     this.renderDock();
     this.renderTicker();
+    this.fpv.render();
   }
   renderTop() {
     const sim = this.sim; if (!sim) return;
@@ -867,7 +882,7 @@ export class Mission {
     const P = KW.PRODUCT[e.prod] || null;
     const mk = P ? (p.mk[P.id] || 1) : 1;
     const air = e.band > 0;
-    const acts = [];
+    const acts = [['fpv', '', 'First person']];
     if (e.vmax && e.type !== 'fury') acts.push(['mode', 'move', 'Move']);
     if (e.type === 'fury') acts.push(['mode', 'move', 'Patrol']);
     if (air && !['altius', 'bolt'].includes(e.type)) acts.push(['rtb', '', e.type === 'fury' ? 'Leave' : 'Return']);

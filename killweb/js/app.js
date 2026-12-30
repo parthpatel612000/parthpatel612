@@ -2,9 +2,12 @@
 import { Store } from './store.js';
 import { Audio } from './audio.js';
 import { Menus } from './menus.js';
+import { DOMAINS, MISSION as HANDS, MISSIONS as HANDS_ALL, HandsRules } from './hands/data.js';
 
 const KW = window.KW;
 const $ = (id) => document.getElementById(id);
+const TABS = [['space', 'Space'], ['sea', 'Sea'], ['land', 'Land']];
+const GEAR = '<button class="icon-btn" type="button" data-act="settings" aria-label="Settings"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5 V5.5 M12 18.5 V21.5 M2.5 12 H5.5 M18.5 12 H21.5 M5.3 5.3 L7.4 7.4 M16.6 16.6 L18.7 18.7 M5.3 18.7 L7.4 16.6 M16.6 7.4 L18.7 5.3"/></svg></button>';
 export const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const fmtN = (n) => Math.round(n).toLocaleString('en-US');
 
@@ -153,18 +156,17 @@ export const App = {
   store: new Store(), audio: new Audio(),
   profile: null, settings: null, screen: null,
   async boot() {
-    this.settings = Object.assign({ quality: 'auto', labels: true, autoSlow: true, speed: 4, music: true, fullscreen: true, vol: { master: 0.8, sfx: 0.9, amb: 0.5, music: 0.35 } }, this.store.loadSettings());
+    this.settings = Object.assign({ quality: 'auto', labels: true, autoSlow: true, speed: 4, music: true, fullscreen: true, fly: 'assist', invert: false, lens: true, vol: { master: 0.8, sfx: 0.9, amb: 0.5, music: 0.35 } }, this.store.loadSettings());
     this.audio.set(this.settings.vol);
     this.fsInit();
     this.profile = await this.store.init((remote) => {
       // a newer cloud save arrived; take it unless a mission is running
       this.profile = KW.orbitSave(remote);
       if (this.screen === 'title') this.title();
-      else if (this.screen === 'campaign') this.menus.campaign();
-      else if (this.screen === 'space' && this.space) this.space.open();
+      else if (TABS.some(([id]) => id === this.screen)) this.go(this.screen);
     });
     KW.orbitSave(this.profile);
-    this.menus = new Menus(this);
+    this.menus = new Menus(this); this.tab = 'land'; this.navs();
     $('titleArt').style.backgroundImage = 'url(assets/keyart.jpg)';
     for (const id of ['brfBack', 'hgBack', 'dbBack']) $(id).style.backgroundImage = 'url(assets/keyart.jpg)';
     document.addEventListener('click', (e) => {
@@ -180,29 +182,36 @@ export const App = {
   },
   save() { if (this.profile) this.store.save(this.profile); },
   saveSettings() { this.store.saveSettings(this.settings); this.audio.set(this.settings.vol); },
+  // the three tabs, the same on every screen that has them. The hangar lights up the one it was opened from
+  navs() { for (const n of document.querySelectorAll('[data-nav]')) { const on = n.dataset.nav || this.tab; n.innerHTML = TABS.map(([id, name]) => `<button class="tab" type="button" data-go="${id}"${id === on ? ' aria-current="page"' : ''}>${name.toUpperCase()}</button>`).join('') + GEAR; } },
   show(name) {
     for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== name;
     this.screen = name;
-    document.body.classList.toggle('sp-seen', !!(this.profile && this.profile.space && this.profile.space.seen));
-    if (this.space) this.space.onScreen(name);
+    if (TABS.some(([id]) => id === name)) { this.tab = name; if (this.settings.music && this.musicOn !== 'menu') { this.audio.music(true, 'menu'); this.musicOn = 'menu'; } this.audio.ambient(false); }
+    if (name === 'hangar') this.navs();
+    if (name !== 'run' && this.runner && this.runner.running) this.runner.stop();
+    for (const t of [this.space, this.sea]) if (t) t.onScreen(name);
   },
   go(name, arg) {
-    if (name === 'campaign') this.menus.campaign();
+    if (name === 'land') this.menus.land();
     else if (name === 'hangar') this.menus.hangar(arg);
     else if (name === 'briefing') this.menus.briefing(arg);
-    else if (name === 'space') this.openSpace();
+    else if (name === 'space' || name === 'sea') this.openTab(name);
     else if (name === 'title') this.title();
   },
-  // the Space tab and its missions load the first time they are opened
-  async openSpace() {
-    if (!this.profile) { this.profile = Rules.newProfile('standard'); this.save(); }
-    this.show('space');
-    if (!this.space) {
-      try { const { SpaceTab } = await import('./space/tab.js'); if (!this.space) this.space = new SpaceTab(); }
-      catch (e) { console.error(e); $('spSide').innerHTML = '<section class="panel card"><b>The Space tab did not load.</b><span class="dim">Check your connection and open it again.</span></section>'; return; }
+  // the Space and Sea tabs load the first time they are opened
+  async openTab(name) {
+    this.ready(); this.show(name);
+    if (!this[name]) {
+      try { const m = name === 'space' ? await import('./space/tab.js') : await import('./sea/tab.js'); if (!this[name]) this[name] = new (m.SpaceTab || m.SeaTab)(); }
+      catch (e) { console.error(e); $(name === 'space' ? 'spSide' : 'seSide').innerHTML = '<section class="panel card"><b>This tab did not load.</b><span class="dim">Check your connection and open it again.</span></section>'; return; }
     }
-    if (this.screen === 'space') this.space.open();
+    if (this.screen === name) this[name].open();
   },
+  // a commander, if there isn't one yet
+  ready() { if (!this.profile) { this.profile = Rules.newProfile('standard'); this.save(); } },
+  // fly or sail a mission yourself. The runner loads with the first one
+  async play(id, pace) { this.ready(); this.tab = DOMAINS[HANDS[id].dom].tab; const { Run } = await import('./hands/run.js'); if (!this.runner) this.runner = new Run(); return this.runner.start(id, pace); },
   startAudio() {
     this.audio.start();
     if (this.settings.music && !this.musicOn) { this.audio.music(true, 'menu'); this.musicOn = 'menu'; }
@@ -279,19 +288,15 @@ export const App = {
     this.show('title');
     const p = this.profile;
     const m = $('titleMenu');
-    const nextDef = p && KW.MISSION[p.next];
-    const done = p ? Object.values(p.done).filter((d) => d.best === 'win').length : 0;
-    const up = p ? Rules.nextUp(p) : null, upDef = up && KW.MISSION[up];
-    m.innerHTML = (p && upDef ? `<button class="btn primary" type="button" id="tDeploy">Deploy <small>M${Rules.idx(up) + 1} ${esc(upDef.name.toUpperCase())} · PACE ${p.pace || 1}</small></button>` : '')
-      + (p ? `<button class="btn ${upDef ? '' : 'primary'}" type="button" id="tContinue">Campaign map <small>${done} of 9 won</small></button>` : '')
-      + `<button class="btn ${p ? '' : 'primary'}" type="button" id="tNew">New campaign <small>9 missions</small></button>`
-      + `<button class="btn" type="button" id="tSpace">Space missions <small>${p && p.space && p.space.done ? Object.values(p.space.done).filter((d) => d.best === 'win').length + ' of 4 flown' : '4 new'}</small></button>`
-      + `<div class="mrow"><button class="btn" type="button" id="tSettings">Settings</button><button class="btn" type="button" id="tAbout">How to play</button></div>`;
-    $('titleLive').innerHTML = p ? `<span>WARDEN-6 · LEVEL ${p.level}</span><span>·</span><span>${done} OF 9 MISSIONS</span><span>·</span><span>${this.store.status === 'cloud' ? 'SAVED TO YOUR ACCOUNT' : 'SAVED IN THIS BROWSER'}</span>` : '';
-    if ($('tContinue')) $('tContinue').onclick = () => { this.startAudio(); this.audio.confirm(); this.menus.campaign(); };
+    const won = p ? KW.MISSIONS.filter((q) => p.done[q.id] && p.done[q.id].best === 'win').length : 0, w = (d) => (p ? HandsRules.wins(p, d) : 0), n = KW.MISSIONS.length, N = n + HANDS_ALL.length, all = won + w('fp') + w('sea') + w('space');
+    const up = p ? Rules.nextUp(p) : null, upDef = up && KW.MISSION[up], count = { space: [w('space'), DOMAINS.space.missions.length], sea: [w('sea'), DOMAINS.sea.missions.length], land: [won + w('fp'), n + DOMAINS.fp.missions.length] };
+    m.innerHTML = (p && upDef ? `<button class="btn primary" type="button" id="tDeploy">Deploy <small>M${Rules.idx(up) + 1} ${esc(upDef.name.toUpperCase())} · PACE ${p.pace || 1}</small></button>` : p ? '' : '<button class="btn primary" type="button" id="tNew">New game <small>25 missions</small></button>')
+      + `<div class="mrow three">${TABS.map(([id, name]) => `<button class="btn tabb" type="button" data-tab="${id}"><b>${name.toUpperCase()}</b><small>${count[id][0]} of ${count[id][1]} won</small></button>`).join('')}</div>`
+      + `<div class="mrow${p ? ' three small' : ''}"><button class="btn" type="button" id="tSettings">Settings</button><button class="btn" type="button" id="tAbout">How to play</button>${p ? '<button class="btn" type="button" id="tNew">New campaign</button>' : ''}</div>`;
+    $('titleLive').innerHTML = p ? `<span>WARDEN-6 · LEVEL ${p.level}</span><span>·</span><span>${all} OF ${N} MISSIONS</span><span>·</span><span>${this.store.status === 'cloud' ? 'SAVED TO YOUR ACCOUNT' : 'SAVED IN THIS BROWSER'}</span>` : '';
     if ($('tDeploy')) $('tDeploy').onclick = () => { this.startAudio(); this.audio.confirm(); this.menus.deploy(up); };
+    m.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { this.startAudio(); this.audio.confirm(); this.ready(); this.go(b.dataset.tab); }; });
     $('tNew').onclick = () => { this.startAudio(); this.audio.ui(); this.newCampaignDlg(); };
-    $('tSpace').onclick = () => { this.startAudio(); this.audio.confirm(); this.openSpace(); };
     $('tSettings').onclick = () => { this.startAudio(); this.audio.ui(); this.settingsDlg(); };
     $('tAbout').onclick = () => { this.startAudio(); this.audio.ui(); this.howToDlg(); };
     this.fsSync();
@@ -316,16 +321,17 @@ export const App = {
   newCampaignDlg() {
     let diff = 'standard';
     const D = [['recruit', 'Recruit', 'Fewer, weaker raids. For learning the kill chain.'], ['standard', 'Standard', 'The campaign as designed.'], ['veteran', 'Veteran', 'Larger raids and tougher targets.']];
-    this.modal(`<h3>New campaign</h3><p>Nine missions on the Kestrel Coast, all open from the start, with the full arsenal on every one. Your choices and every civilian track you protect decide how it ends.</p>
+    this.modal(`<h3>${this.profile ? 'New campaign' : 'New game'}</h3><p>The campaign is nine command missions on the Kestrel Coast, all open from the start. Your choices and every civilian track you protect decide how it ends. The first-person, sea and space missions are open too.</p>
       <div class="lbl">Difficulty</div><div class="diff" id="ncDiff">${D.map(([k, n, d]) => `<button class="btn ${k === diff ? 'on' : ''}" type="button" data-d="${k}">${n}<span>${d}</span></button>`).join('')}</div>
-      ${this.profile ? '<p class="dim" style="font-size:13px">Starting over replaces your current campaign.</p>' : ''}
+      ${this.profile ? '<p class="dim" style="font-size:13px">Starting over resets your level, credits, upgrades and command missions. First-person, sea and space records stay.</p>' : ''}
       <div class="row end"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="button" id="ncGo">Start campaign</button></div>`, (dl, close) => {
       dl.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => { diff = b.dataset.d; this.audio.ui(); dl.querySelectorAll('[data-d]').forEach((x) => x.classList.toggle('on', x.dataset.d === diff)); });
       dl.querySelector('#ncGo').onclick = () => {
         close();
-        const sp = this.profile && this.profile.space;
+        const old = this.profile || {};
         this.profile = Rules.newProfile(diff);
-        if (sp) this.profile.space = sp; // space missions keep their record across campaigns
+        for (const D of Object.values(DOMAINS)) if (old[D.key]) this.profile[D.key] = old[D.key]; // these keep their record across campaigns
+        if (old.frame) this.profile.frame = old.frame;
         this.save();
         this.audio.confirm();
         this.menus.deploy('m1');
@@ -339,39 +345,53 @@ export const App = {
       <div class="set"><div><div>Graphics</div><div class="d">Low halves the terrain mesh and drops antialiasing. Auto picks low on phones.</div></div><div class="seg" id="sQ">${['auto', 'high', 'low'].map((q) => `<button class="btn sm ${s.quality === q ? 'on' : ''}" type="button" data-q="${q}">${q.toUpperCase()}</button>`).join('')}</div></div>
       <div class="set"><div><div>Track labels</div><div class="d">Name boxes beside tracks and assets.</div></div><button class="btn sm ${s.labels ? 'on' : ''}" type="button" id="sLab">${s.labels ? 'ON' : 'OFF'}</button></div>
       <div class="set"><div><div>Slow down on contact</div><div class="d">Drops the game to 1x when a hostile is identified or a site takes fire.</div></div><button class="btn sm ${s.autoSlow ? 'on' : ''}" type="button" id="sSlow">${s.autoSlow ? 'ON' : 'OFF'}</button></div>
+      <div class="set"><div><div>Flight controls</div><div class="d">First-person drones. Assist turns where you point and holds itself up. Acro is raw rates and gravity.</div></div><div class="seg" id="sFly">${['assist', 'acro'].map((q) => `<button class="btn sm ${s.fly === q ? 'on' : ''}" type="button" data-fly="${q}">${q.toUpperCase()}</button>`).join('')}</div></div>
+      <div class="set"><div><div>Invert up and down</div><div class="d">For drones, ships and the submarine.</div></div><button class="btn sm ${s.invert ? 'on' : ''}" type="button" id="sInv">${s.invert ? 'ON' : 'OFF'}</button></div>
+      <div class="set"><div><div>Lens and camera shake</div><div class="d">The bent drone picture, and the knocks at sea.</div></div><button class="btn sm ${s.lens ? 'on' : ''}" type="button" id="sLens">${s.lens ? 'ON' : 'OFF'}</button></div>
       <div class="set"><div><div>Music</div></div><button class="btn sm ${s.music ? 'on' : ''}" type="button" id="sMus">${s.music ? 'ON' : 'OFF'}</button></div>
       ${this.fsAuto ? `<div class="set"><div><div>Full screen</div><div class="d">Goes full screen and landscape on your first tap, and again after you leave it.</div></div><button class="btn sm ${s.fullscreen !== false ? 'on' : ''}" type="button" id="sFull">${s.fullscreen !== false ? 'ON' : 'OFF'}</button></div>` : ''}
       ${this.canInstall() ? '<div class="set"><div><div>Install app</div><div class="d">Optional. Adds Kill Web to your home screen, where it opens full screen with no browser bars.</div></div><button class="btn sm" type="button" id="sInst">HOW</button></div>' : ''}
       ${[['master', 'Volume'], ['sfx', 'Effects'], ['amb', 'Ambience'], ['music', 'Music level']].map(([k, n]) => `<div class="set"><label for="v_${k}">${n}</label><input type="range" id="v_${k}" min="0" max="100" value="${pct(s.vol[k])}"></div>`).join('')}
-      ${inMission ? '' : `<div class="set"><div><div>Campaign</div><div class="d">Erase the saved campaign and start from the title screen.</div></div><button class="btn sm danger" type="button" id="sWipe" ${this.profile ? '' : 'disabled'}>RESET</button></div>`}
+      ${inMission ? '' : `<div class="set"><div><div>Saved game</div><div class="d">Erase everything and start from the title screen.</div></div><button class="btn sm danger" type="button" id="sWipe" ${this.profile ? '' : 'disabled'}>RESET</button></div>`}
       <div class="row end"><button class="btn primary" type="button" data-close>Done</button></div>`, (dl, close) => {
       dl.querySelectorAll('[data-q]').forEach((b) => b.onclick = () => { s.quality = b.dataset.q; dl.querySelectorAll('[data-q]').forEach((x) => x.classList.toggle('on', x.dataset.q === s.quality)); this.saveSettings(); this.audio.ui(); });
       const tog = (id, key, after) => { const b = dl.querySelector(id); b.onclick = () => { s[key] = !s[key]; b.classList.toggle('on', s[key]); b.textContent = s[key] ? 'ON' : 'OFF'; this.saveSettings(); this.audio.ui(); if (after) after(); }; };
-      tog('#sLab', 'labels'); tog('#sSlow', 'autoSlow');
-      tog('#sMus', 'music', () => { if (s.music) { this.audio.music(true, this.screen === 'mission' ? 'mission' : 'menu'); this.musicOn = 'on'; } else { this.audio.music(false); this.musicOn = null; } });
+      tog('#sLab', 'labels'); tog('#sSlow', 'autoSlow'); tog('#sInv', 'invert'); tog('#sLens', 'lens');
+      dl.querySelectorAll('[data-fly]').forEach((b) => b.onclick = () => { s.fly = b.dataset.fly; dl.querySelectorAll('[data-fly]').forEach((x) => x.classList.toggle('on', x.dataset.fly === s.fly)); this.saveSettings(); this.audio.ui(); });
+      // the first-person and sea missions play their own music
+      tog('#sMus', 'music', () => { if (this.screen === 'run' && this.runner && this.runner.kit) return; if (s.music) { this.audio.music(true, this.screen === 'mission' ? 'mission' : 'menu'); this.musicOn = 'on'; } else { this.audio.music(false); this.musicOn = null; } });
       for (const k of ['master', 'sfx', 'amb', 'music']) dl.querySelector('#v_' + k).oninput = (e) => { s.vol[k] = e.target.value / 100; this.saveSettings(); };
       const fb = dl.querySelector('#sFull');
       if (fb) fb.onclick = () => { const on = s.fullscreen === false; this.fsSet(on); fb.classList.toggle('on', on); fb.textContent = on ? 'ON' : 'OFF'; this.audio.ui(); };
       const ib = dl.querySelector('#sInst');
       if (ib) ib.onclick = () => { this.audio.ui(); close(); this.installDlg(); };
       const w = dl.querySelector('#sWipe');
-      if (w) w.onclick = () => { close(); this.confirm('Reset the campaign?', 'Your commander, credits, upgrades and mission record will be erased. This cannot be undone.', 'Erase campaign', async () => { await this.store.wipe(); this.profile = null; this.title(); }, true); };
+      if (w) w.onclick = () => { close(); this.confirm('Reset everything?', 'Your commander, credits, upgrades and every mission record will be erased. This cannot be undone.', 'Erase it all', async () => { await this.store.wipe(); this.profile = null; this.title(); }, true); };
     });
   },
   howToDlg() {
     this.modal(`<h3>How to play</h3>
       <div class="howto">
+        <span class="lbl">COMMAND · LAND, ROUND PINS</span>
         <span><b>Red</b> is hostile, <b>yellow</b> unknown, <b>green</b> civilian. Only identified hostiles can be engaged.</span>
         <span><b>Right-click</b> a hostile (long-press on touch): the best shooter engages.</span>
-        <span><b>Bottom bar</b>: each deployment shows its supply cost. AST, Zenith, FQ-44A, Tremor, Rockets, Jolt, Jam.</span>
-        <span><b>AUTO</b> speed runs fast when quiet. <b>NEXT RAID</b> (N) skips ahead.</span>
-        <span><b>Pace 1 to 5</b> on the briefing: faster enemies and faster deployment, more rewards.</span>
-        <span><b>Systems</b>: before a mission, open the Systems list to choose what deploys, or keep All systems.</span>
-        <span><b>Space tab</b>: four hands-on missions. Fly a rocket, build a relay mesh, tow debris, rescue a crew. Press SYSTEMS to call in anything from the hangar.</span>
-        <span><b>Keys</b>: Space pause · M map · Tab next hostile · F follow · R engage selected.</span>
+        <span><b>Bottom bar</b>: each deployment shows its supply cost. ${this.deployNames}.</span>
+        <span><b>AUTO</b> speed runs fast when quiet. <b>NEXT RAID</b> (N) skips ahead. Space pauses, M opens the map.</span>
+        <span><b>FPV</b> (V) looks out through any system you have: a tower, a truck, an aircraft, or an interceptor on its way. Drag to look, <b>Q</b> and <b>E</b> switch system, <b>R</b> engages, <b>W</b> goes where you look, <b>G</b> rides along, <b>T</b> is thermal.</span>
+        <span class="lbl">FIRST PERSON · LAND, DIAMOND PINS</span>
+        <span>The mouse steers, a click fires, Space boosts. Fly close to walls and trees to build Flow, then press <b>E</b> for a burst that switches off everything near you.</span>
+        <span class="lbl">SEA</span>
+        <span>W and S set the speed, A and D the rudder. The mouse looks and aims. In the submarine, speed makes noise and noise brings hunters: <b>Q</b> pings, <b>E</b> drops a noisemaker.</span>
+        <span class="lbl">SPACE</span>
+        <span>Fly a rocket, build a relay mesh, tow debris, rescue a crew. Each one explains its controls as you go.</span>
+        <span class="lbl">EVERYWHERE</span>
+        <span><b>V</b> switches to first person in every mission: the bridge, the submarine's sail, the nose of the rocket, the cockpit of the tug. On touch it is the eye button at the top.</span>
+        <span><b>Systems</b>: the list on the mission card sets what deploys on land and what you can call in while you fly or sail (<b>Tab</b>, or the SYSTEMS button).</span>
+        <span><b>Pace 1 to 5</b>: faster and tougher, for more rewards. Credits and skill points are shared by all three tabs. Upgrades are in the hangar. Gamepads work in the first-person and sea missions.</span>
       </div>
       <div class="row end"><button class="btn primary" type="button" data-close>Got it</button></div>`);
   },
+  deployNames: 'AST, Zenith, FQ-44A, Tremor, Rockets, Jolt, Jam',
   choiceDlg(mid, then) {
     const def = KW.MISSION[mid];
     const c = def.choice, who = KW.CAST[c.who] || { name: c.who, color: '#ccc' };
@@ -390,8 +410,8 @@ export const App = {
     const md = $('modal'); md.dataset.lock = '1';
     this.modal(`<div class="lbl">CAMPAIGN COMPLETE · CIVIC TRUST ${p.trust}</div><h3 style="font-size:28px">${esc(e.title)}</h3><p>${esc(e.text)}</p>
       <div class="statgrid"><div class="stat"><span class="v">${fmtN(p.stats.kills)}</span><span class="k">TRACKS DEFEATED</span></div><div class="stat"><span class="v">${p.stats.harm}</span><span class="k">CIVIL HARMED</span></div><div class="stat"><span class="v">${p.stats.lost}</span><span class="k">ASSETS LOST</span></div><div class="stat"><span class="v">${p.level}</span><span class="k">LEVEL</span></div></div>
-      <p class="dim" style="font-size:13px">You can replay any mission from the campaign map to raise your bonus count, or start a new campaign from the title screen.</p>
-      <div class="row end"><button class="btn primary" type="button" id="enOk">Back to the campaign</button></div>`, (dl, close) => {
+      <p class="dim" style="font-size:13px">You can replay any mission from the Land map to raise your bonus count, or start a new campaign from the title screen.</p>
+      <div class="row end"><button class="btn primary" type="button" id="enOk">Back to the map</button></div>`, (dl, close) => {
       dl.querySelector('#enOk').onclick = () => { delete md.dataset.lock; close(); if (then) then(); };
     });
   },
