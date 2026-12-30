@@ -16,7 +16,7 @@ const MKWORD = { hp: (v) => `+${v} hull`, mesh: (v) => `+${v} km mesh`, stock: (
   dmg: (v) => `+${Math.round(v * 100)}% damage`, jam: (v) => `+${v} km jam bubble`, energy: (v) => `+${v} jammer energy`, esm: (v) => `+${v} km listening`, station: (v) => `+${v} s on station`,
   aam: (v) => `+${v} AAM`, rkt: (v) => `+${v} rocket salvos`, b100: (v) => `+${v} Moray-1`, ci: (v) => `+${v} interceptors`, range: (v) => v < 1 ? `+${Math.round(v * 100)}% range` : `+${v} km range`,
   supplyRate: (v) => `+${Math.round(v * 100)}% supply`, cost: (v) => `${Math.round(v * 100)}% cheaper` };
-const mkText = (o) => Object.entries(o || {}).map(([k, v]) => (MKWORD[k] ? MKWORD[k](v) : k)).join(' · ');
+const mkText = (o) => (o && o.text) || Object.entries(o || {}).map(([k, v]) => (MKWORD[k] ? MKWORD[k](v) : k)).join(' · ');
 
 function castLine(who, text) {
   const c = KW.CAST[who] || { name: who, role: '', color: '#9aa6b1' };
@@ -24,6 +24,7 @@ function castLine(who, text) {
 }
 
 function prodStats(P) {
+  if (P.stats) return P.stats;
   const out = [];
   const T = P.unit ? KW.UT[P.unit] : null;
   if (P.id === 'wisp') return [['TYPE', 'Passive IR'], ['FITS', 'AST, Shade-X'], ['ID SPEED', '+15 to 30%'], ['EMITS', 'Nothing'], ['NIGHT', 'Full sight']];
@@ -296,8 +297,8 @@ export class Menus {
     app.show('hangar');
     if (pid) this.hgSel = pid;
     $('hgCredits').textContent = fmtN(p.credits);
-    $('hgProg').textContent = `${KW.PRODUCTS.length} products · full arsenal on every mission`;
-    const groups = [['Command', 'COMMAND'], ['Sense', 'SENSE'], ['Act', 'ACT'], ['Arsenal', 'ARSENAL']];
+    $('hgProg').textContent = `${KW.PRODUCTS.length} systems · all of them on every mission, here and in space`;
+    const groups = [['Command', 'COMMAND'], ['Sense', 'SENSE'], ['Act', 'ACT'], ['Arsenal', 'ARSENAL'], ['Space', 'LASERS AND SPACE']];
     let h = '';
     for (const [cat, name] of groups) {
       h += `<span class="grp">${name}</span>`;
@@ -346,10 +347,10 @@ export class Menus {
         if (mk < 3) { const c = Rules.mkCost(P, mk + 1); h += `<button class="btn primary big" type="button" id="hgUp" ${p.credits >= c ? '' : 'disabled'}>UPGRADE TO MK ${['II', 'III'][mk - 1]} · ${fmtN(c)} CREDITS</button>`; if (p.credits < c) h += `<span class="dim" style="font-size:12px">You need ${fmtN(c - p.credits)} more credits. Missions and bonus objectives pay credits.</span>`; }
       }
       const xp = p.model[P.id] || 0, lv = KW.modelLevel(xp), nxt = KW.MODEL_XP[lv + 1];
-      h += `<div style="display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between"><span class="lbl">SOFTWARE BUILD</span><span class="mono" style="font-size:13px;color:var(--teal)">v1.${lv}</span></div>
+      if (P.cat !== 'Space' || P.beam) h += `<div style="display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between"><span class="lbl">SOFTWARE BUILD</span><span class="mono" style="font-size:13px;color:var(--teal)">v1.${lv}</span></div>
         <div class="builds">${Array.from({ length: 5 }, (_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('')}</div>
         <div style="display:flex;justify-content:space-between;font-size:11.5px" class="dim"><span class="mono">${xp}${nxt ? ' / ' + nxt : ''} model XP</span><span>${nxt ? 'v1.' + (lv + 1) + ' at ' + nxt : 'Latest build'}</span></div>
-        <span class="dim" style="font-size:12px;line-height:1.4">Every engagement trains the autonomy model. Each build adds 2.5% to its hit chance.</span></div>`;
+        <span class="dim" style="font-size:12px;line-height:1.4">Every engagement trains the autonomy model. ${P.beam ? 'Each build adds 5% to its burn rate.' : 'Each build adds 2.5% to its hit chance.'}</span></div>`;
       const sv = p.service[P.id] || { sorties: 0, defeated: 0, lost: 0 };
       h += `<div style="display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--line)"><span class="lbl">SERVICE RECORD</span><div class="statgrid" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="stat"><span class="v">${sv.sorties}</span><span class="k">MISSIONS</span></div><div class="stat"><span class="v">${sv.defeated}</span><span class="k">DEFEATED</span></div><div class="stat"><span class="v">${sv.lost}</span><span class="k">LOST</span></div></div></div>`;
     }

@@ -250,7 +250,7 @@ function proto(art, side) {
 
 // a fresh model for other views (the hangar blueprint)
 export function buildModel(art, side = 'f') { return proto(art, side); }
-export { ART_FOR, THREE };
+export { ART, ART_FOR, THREE };
 
 // ---------------------------------------------------------------- procedural sprites
 function radialTex(stops, size = 128) {

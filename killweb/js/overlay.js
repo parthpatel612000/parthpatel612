@@ -501,6 +501,7 @@ export class Overlay {
 }
 
 export function unitStatus(sim, e) {
+  if (KW.ORBIT_CALLS[e.type]) return e.building ? `Setting up · ${Math.ceil(e.building)} s` : KW.orbitStatus(sim, e);
   if (e.building) return `Raising tower · ${Math.ceil(e.building)} s`;
   if (!e.inMesh && e.T.kind !== 'site') return 'Off the mesh';
   if (e.rearm) return `Rearming · ${Math.ceil(e.rearm)} s`;

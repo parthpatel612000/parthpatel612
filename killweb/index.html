@@ -471,6 +471,7 @@ input[type=range] { accent-color: var(--amber); width: 150px; }
 </head>
 <body>
 
+<link href="css/space.css" rel="stylesheet">
 <div id="app">
   <div id="rotate"><svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="#e8edf1" stroke-width="2"><rect x="22" y="8" width="20" height="36" rx="3"/><path d="M12 48 H48 A4 4 0 0 0 52 44 V40" stroke="#ffb547"/><path d="M48 36 L52 40 L56 36" stroke="#ffb547"/></svg><span class="lbl">TURN YOUR DEVICE SIDEWAYS</span><p>Kill Web plays in landscape. Rotate your phone or tablet to see the whole battlefield.</p><button class="btn primary big" type="button" id="rotFull" hidden>Play full screen</button></div>
   <!-- loading -->
@@ -499,13 +500,25 @@ input[type=range] { accent-color: var(--amber); width: 150px; }
       <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#e8edf1" stroke-width="1.6"><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M6.6 6.6 L10.4 10.4 M17.4 6.6 L13.6 10.4 M6.6 17.4 L10.4 13.6 M17.4 17.4 L13.6 13.6 M7 5 H17"/></svg>
       <span class="word">KILL WEB</span><span class="sep"></span>
       <div style="display:flex;flex-direction:column;gap:1px;min-width:0"><span class="t1">CAMPAIGN · KESTREL COAST</span><span class="t2" id="cmpProg"></span></div></div>
-      <nav class="nav" aria-label="Sections"><button class="tab" type="button" aria-current="page">CAMPAIGN</button><button class="tab" type="button" data-go="hangar">HANGAR</button><button class="icon-btn" type="button" data-act="settings" aria-label="Settings"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5 V5.5 M12 18.5 V21.5 M2.5 12 H5.5 M18.5 12 H21.5 M5.3 5.3 L7.4 7.4 M16.6 16.6 L18.7 18.7 M5.3 18.7 L7.4 16.6 M16.6 7.4 L18.7 5.3"/></svg></button></nav>
+      <nav class="nav" aria-label="Sections"><button class="tab" type="button" aria-current="page">CAMPAIGN</button><button class="tab" type="button" data-go="space">SPACE<span class="new">NEW</span></button><button class="tab" type="button" data-go="hangar">HANGAR</button><button class="icon-btn" type="button" data-act="settings" aria-label="Settings"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5 V5.5 M12 18.5 V21.5 M2.5 12 H5.5 M18.5 12 H21.5 M5.3 5.3 L7.4 7.4 M16.6 16.6 L18.7 18.7 M5.3 18.7 L7.4 16.6 M16.6 7.4 L18.7 5.3"/></svg></button></nav>
     </div>
     <div class="cmp-body">
       <div class="theater" id="theater"></div>
       <aside class="cmp-side" id="cmpSide"></aside>
     </div>
   </section>
+
+  <!-- space: the tab, then the mission in progress -->
+  <section class="screen" id="space" hidden>
+    <div class="topbar"><div class="brand">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#e8edf1" stroke-width="1.6"><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M6.6 6.6 L10.4 10.4 M17.4 6.6 L13.6 10.4 M6.6 17.4 L10.4 13.6 M17.4 17.4 L13.6 13.6 M7 5 H17"/></svg>
+      <span class="word">KILL WEB</span><span class="sep"></span>
+      <div style="display:flex;flex-direction:column;gap:1px;min-width:0"><span class="t1">SPACE · ORBIT CONTROL</span><span class="t2" id="spProg"></span></div></div>
+      <nav class="nav" aria-label="Sections"><button class="tab" type="button" data-go="campaign">CAMPAIGN</button><button class="tab" type="button" aria-current="page">SPACE</button><button class="tab" type="button" data-go="hangar">HANGAR</button><button class="icon-btn" type="button" data-act="settings" aria-label="Settings"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5 V5.5 M12 18.5 V21.5 M2.5 12 H5.5 M18.5 12 H21.5 M5.3 5.3 L7.4 7.4 M16.6 16.6 L18.7 18.7 M5.3 18.7 L7.4 16.6 M16.6 7.4 L18.7 5.3"/></svg></button></nav>
+    </div>
+    <div class="sp-body"><div class="sp-view" id="spView"><canvas id="spgl"></canvas><canvas id="spov" style="pointer-events:none"></canvas><div id="spPins"></div></div><aside class="cmp-side" id="spSide"></aside></div>
+  </section>
+  <section class="screen" id="spacerun" hidden><canvas class="gl" id="sgl"></canvas><canvas class="ov" id="sov"></canvas><div class="hud" id="sHud"></div></section>
 
   <!-- briefing -->
   <section class="screen" id="briefing" hidden>
@@ -529,7 +542,7 @@ input[type=range] { accent-color: var(--amber); width: 150px; }
       <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#e8edf1" stroke-width="1.6"><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M6.6 6.6 L10.4 10.4 M17.4 6.6 L13.6 10.4 M6.6 17.4 L10.4 13.6 M17.4 17.4 L13.6 13.6 M7 5 H17"/></svg>
       <span class="word">KILL WEB</span><span class="sep"></span>
       <div style="display:flex;flex-direction:column;gap:1px;min-width:0"><span class="t1">HANGAR</span><span class="t2" id="hgProg"></span></div></div>
-      <nav class="nav"><button class="tab" type="button" data-go="campaign">CAMPAIGN</button><button class="tab" type="button" aria-current="page">HANGAR</button>
+      <nav class="nav"><button class="tab" type="button" data-go="campaign">CAMPAIGN</button><button class="tab" type="button" data-go="space">SPACE<span class="new">NEW</span></button><button class="tab" type="button" aria-current="page">HANGAR</button>
         <span class="sep desk-only" style="width:1px;height:22px;background:rgba(255,255,255,0.14);margin:0 8px"></span>
         <span class="lbl desk-only" style="margin-right:6px">CREDITS</span><span class="mono" id="hgCredits" style="font-size:15px;font-weight:600"></span></nav>
     </div>
@@ -564,6 +577,7 @@ input[type=range] { accent-color: var(--amber); width: 150px; }
 
 <script src="js/data.js"></script>
 <script src="js/sim.js"></script>
+<script src="js/orbit.js"></script>
 <script type="module" src="js/app.js"></script>
 
 </body>

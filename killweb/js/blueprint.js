@@ -1,5 +1,6 @@
 // Kill Web: the hangar's line drawing. The same stylized models the battlefield uses, drawn as edges on a drafting grid.
 import { buildModel, THREE } from './world.js';
+import './orbit-art.js';
 
 const PROD_ART = { menace: 'menace', sentry: 'sentry', wisp: 'sentry', ghost: 'heli', eagleeye: 'team', omen: 'tailsitter', anvil: 'quad', roadrunner: 'delta',
   pulsar: 'pulsar', bolt: 'quad', altius: 'smallwing', barracuda: 'missile', fury: 'jet', thunder: 'tiltrotor', srm: 'missile' };
@@ -23,7 +24,7 @@ export class Blueprint {
   }
   show(pid) {
     while (this.group.children.length) { const o = this.group.children.pop(); o.traverse((m) => { if (m.geometry) m.geometry.dispose(); }); }
-    const art = PROD_ART[pid] || 'fixedwing';
+    const art = PROD_ART[pid] || (window.KW.PRODUCT[pid] || {}).art || 'fixedwing';
     const { g, span } = buildModel(art, 'f');
     g.updateMatrixWorld(true);
     const lineMat = new THREE.LineBasicMaterial({ color: 0xd3dce3, transparent: true, opacity: 0.85 });

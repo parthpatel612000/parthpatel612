@@ -2,6 +2,7 @@
 import { World } from './world.js';
 import { Overlay, affOf, isAir, trackName, unitStatus, fmtT, fmtMS, SYM, COL } from './overlay.js';
 import { esc, Rules, LOGO } from './app.js';
+import { Orbit } from './orbit-ui.js';
 
 const KW = window.KW;
 const $ = (id) => document.getElementById(id);
@@ -451,6 +452,7 @@ export class Mission {
         this.setMode(ui.mode === d.v ? null : d.v, d); app.audio.ui(); break;
       }
       case 'jam': { const ps = sim.friendlies().filter((u) => u.type === 'pulsar'); const on = !(ps.some((u) => u.jamOn)); let err = null; for (const u of ps) err = sim.cmdJam(u, on) || err; say(err); break; }
+      case 'orb': case 'dset': Orbit.cmd(this, c, d, say); break;
       case 'jamone': if (sel) say(sim.cmdJam(sel, !sel.jamOn)); break;
       case 'ew': if (sel) say(sim.cmdEW(sel, !sel.ewOn)); break;
       case 'rtb': if (sel) say(sim.cmdRTB(sel)); break;
@@ -498,14 +500,14 @@ export class Mission {
   }
   modeCost(v) {
     const sim = this.sim, th = sim.friendlies().find((u) => u.type === 'thunder');
-    return { build: sim.costOf('sentry'), altius: sim.costOf('altius'), fury: sim.costOf('fury'), thunder: th && th.strike ? 0 : sim.costOf('thunder'), rockets: sim.costOf('rockets') }[v] || 0;
+    return { build: sim.costOf('sentry'), altius: sim.costOf('altius'), fury: sim.costOf('fury'), thunder: th && th.strike ? 0 : sim.costOf('thunder'), rockets: sim.costOf('rockets') }[v] || Orbit.cost(sim, v);
   }
   setMode(m, d) {
     const ui = this.ui;
     ui.mode = m; ui.modeArg = d ? { ...d } : null;
     const h = $('mHint');
     const T = { move: 'Pick a point', build: 'Pick a free pad', altius: 'Pick an area', bolt: 'Pick a point', fury: 'Pick a patrol point', thunder: 'Pick a strike point', rockets: 'Pick a target point', thunderAltius: 'Pick an area', resupply: 'Pick an asset', marktrk: 'Pick a track' };
-    if (m && h) { h.innerHTML = `<span>${esc(T[m] || 'Pick a point')}</span><button class="btn xs" type="button" data-cmd="mode" data-v="${m}">Cancel</button>`; h.hidden = false; }
+    if (m && h) { h.innerHTML = `<span>${esc(T[m] || KW.ORBIT_HINTS[m] || 'Pick a point')}</span><button class="btn xs" type="button" data-cmd="mode" data-v="${m}">Cancel</button>`; h.hidden = false; }
     else if (h) h.hidden = true;
     if (!m) ui.cursorKm = null;
   }
@@ -537,6 +539,7 @@ export class Mission {
       else if (m === 'fury') done = say(sim.cmdFury(x, y));
       else if (m === 'thunder') done = say(sim.cmdThunder(x, y));
       else if (m === 'rockets') done = say(sim.cmdRockets(x, y));
+      else if (KW.ORBIT_CALLS[m]) done = say(sim.cmdOrbit(m, x, y));
       else if (m === 'thunderAltius') done = say(sim.cmdThunderAltius(sel, x, y));
     }
     if (done || m !== 'build') this.setMode(null);
@@ -859,7 +862,7 @@ export class Mission {
     const acts = [];
     if (e.vmax && e.type !== 'fury') acts.push(['mode', 'move', 'Move']);
     if (e.type === 'fury') acts.push(['mode', 'move', 'Patrol']);
-    if (air && !['altius', 'bolt'].includes(e.type)) acts.push(['rtb', '', e.type === 'fury' ? 'Leave' : 'Return']);
+    if (air && e.T.kind !== 'sat' && !['altius', 'bolt'].includes(e.type)) acts.push(['rtb', '', e.type === 'fury' ? 'Leave' : 'Return']);
     if (e.type === 'pulsar') acts.push(['jamone', '', e.jamOn ? 'Jam off' : 'Jam']);
     if (e.type === 'altius') acts.push(['ew', '', e.ewOn ? 'EW off' : 'EW on']);
     if (e.type === 'tubes') acts.push(['mode', 'altius', 'Launch Zenith']);
@@ -968,13 +971,15 @@ export class Mission {
     if (team) items.push({ c: 'mode', v: 'bolt', n: 'Jolt', cost: 0, cd: team.boltCd / fd });
     const ps = F.filter((u) => u.type === 'pulsar');
     if (ps.length) items.push({ c: 'jam', v: 'jam', n: ps.some((u) => u.jamOn) ? 'Jam off' : 'Jam', cost: 0, en: Math.round(100 * ps[0].energy / ps[0].maxEnergy) });
-    const sig = items.map((i) => i.c + i.v + i.n).join('|');
-    const html = '<div class="in">' + items.map((i) => `<button class="dk" type="button" data-cmd="${i.c}" data-v="${i.v}" data-f="b_${i.v}"><span class="dn">${esc(i.n)}</span><span class="dc" data-f="c_${i.v}"></span></button>`).join('') + '</div>';
+    const tabs = Orbit.dock(this, items);
+    const sig = tabs + items.map((i) => i.c + i.v + i.n).join('|');
+    const html = '<div class="in">' + tabs + items.map((i) => (i.sep ? '<i class="dsep"></i>' : '') + `<button class="dk" type="button" data-cmd="${i.c}" data-v="${i.v}" data-f="b_${i.v}"><span class="dn">${esc(i.n)}</span><span class="dc" data-f="c_${i.v}"></span></button>`).join('') + '</div>';
     const f = {};
     for (const i of items) {
       let t, cc, dis = false;
       if (i.off) { t = i.off; cc = 'off'; dis = true; }
       else if (i.cd > 0.5) { t = fmtMS(i.cd); cc = 'cd'; dis = true; }
+      else if (i.on) { t = i.on; cc = 'en'; dis = true; }
       else if (i.busy) { t = i.busy; cc = 'off'; dis = true; }
       else if (i.retask) { t = 'MOVE'; cc = 'free'; }
       else if (i.en != null) { t = i.en + '%'; cc = 'en'; }

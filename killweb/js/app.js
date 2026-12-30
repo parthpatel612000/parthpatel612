@@ -26,6 +26,7 @@ export const ICONS = {
   bolt: 'M14 9 m-4 0 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0 M26 9 m-4 0 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0 M17 12 L20 18 L23 12 M20 18 V23',
 };
 export const PICON = { menace: 'c2', sentry: 'tower', wisp: 'ir', ghost: 'heli', eagleeye: 'team', omen: 'tail', anvil: 'quad', roadrunner: 'rr', pulsar: 'ew', bolt: 'bolt', altius: 'tube', barracuda: 'cm', fury: 'jet', thunder: 'tilt', srm: 'srm' };
+Object.assign(ICONS, KW.ORBIT_ICONS); Object.assign(PICON, KW.ORBIT_PICON);
 export const icon = (pid, w = 40, h = 26, col = '#c9d3db') => `<svg width="${w}" height="${h}" viewBox="0 0 40 26" aria-hidden="true" fill="none" stroke="${col}" stroke-width="1.5" stroke-linejoin="round"><path d="${ICONS[PICON[pid]] || ICONS.c2}"/></svg>`;
 export const LOGO = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#e8edf1" stroke-width="1.6"><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M6.6 6.6 L10.4 10.4 M17.4 6.6 L13.6 10.4 M6.6 17.4 L10.4 13.6 M17.4 17.4 L13.6 13.6 M7 5 H17"/></svg>';
 
@@ -157,10 +158,12 @@ export const App = {
     this.fsInit();
     this.profile = await this.store.init((remote) => {
       // a newer cloud save arrived; take it unless a mission is running
-      this.profile = remote;
+      this.profile = KW.orbitSave(remote);
       if (this.screen === 'title') this.title();
       else if (this.screen === 'campaign') this.menus.campaign();
+      else if (this.screen === 'space' && this.space) this.space.open();
     });
+    KW.orbitSave(this.profile);
     this.menus = new Menus(this);
     $('titleArt').style.backgroundImage = 'url(assets/keyart.jpg)';
     for (const id of ['brfBack', 'hgBack', 'dbBack']) $(id).style.backgroundImage = 'url(assets/keyart.jpg)';
@@ -180,12 +183,25 @@ export const App = {
   show(name) {
     for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== name;
     this.screen = name;
+    document.body.classList.toggle('sp-seen', !!(this.profile && this.profile.space && this.profile.space.seen));
+    if (this.space) this.space.onScreen(name);
   },
   go(name, arg) {
     if (name === 'campaign') this.menus.campaign();
     else if (name === 'hangar') this.menus.hangar(arg);
     else if (name === 'briefing') this.menus.briefing(arg);
+    else if (name === 'space') this.openSpace();
     else if (name === 'title') this.title();
+  },
+  // the Space tab and its missions load the first time they are opened
+  async openSpace() {
+    if (!this.profile) { this.profile = Rules.newProfile('standard'); this.save(); }
+    this.show('space');
+    if (!this.space) {
+      try { const { SpaceTab } = await import('./space/tab.js'); if (!this.space) this.space = new SpaceTab(); }
+      catch (e) { console.error(e); $('spSide').innerHTML = '<section class="panel card"><b>The Space tab did not load.</b><span class="dim">Check your connection and open it again.</span></section>'; return; }
+    }
+    if (this.screen === 'space') this.space.open();
   },
   startAudio() {
     this.audio.start();
@@ -269,12 +285,13 @@ export const App = {
     m.innerHTML = (p && upDef ? `<button class="btn primary" type="button" id="tDeploy">Deploy <small>M${Rules.idx(up) + 1} ${esc(upDef.name.toUpperCase())} · PACE ${p.pace || 1}</small></button>` : '')
       + (p ? `<button class="btn ${upDef ? '' : 'primary'}" type="button" id="tContinue">Campaign map <small>${done} of 9 won</small></button>` : '')
       + `<button class="btn ${p ? '' : 'primary'}" type="button" id="tNew">New campaign <small>9 missions</small></button>`
-      + `<button class="btn" type="button" id="tSettings">Settings</button>`
-      + `<button class="btn" type="button" id="tAbout">How to play</button>`;
+      + `<button class="btn" type="button" id="tSpace">Space missions <small>${p && p.space && p.space.done ? Object.values(p.space.done).filter((d) => d.best === 'win').length + ' of 4 flown' : '4 new'}</small></button>`
+      + `<div class="mrow"><button class="btn" type="button" id="tSettings">Settings</button><button class="btn" type="button" id="tAbout">How to play</button></div>`;
     $('titleLive').innerHTML = p ? `<span>WARDEN-6 · LEVEL ${p.level}</span><span>·</span><span>${done} OF 9 MISSIONS</span><span>·</span><span>${this.store.status === 'cloud' ? 'SAVED TO YOUR ACCOUNT' : 'SAVED IN THIS BROWSER'}</span>` : '';
     if ($('tContinue')) $('tContinue').onclick = () => { this.startAudio(); this.audio.confirm(); this.menus.campaign(); };
     if ($('tDeploy')) $('tDeploy').onclick = () => { this.startAudio(); this.audio.confirm(); this.menus.deploy(up); };
     $('tNew').onclick = () => { this.startAudio(); this.audio.ui(); this.newCampaignDlg(); };
+    $('tSpace').onclick = () => { this.startAudio(); this.audio.confirm(); this.openSpace(); };
     $('tSettings').onclick = () => { this.startAudio(); this.audio.ui(); this.settingsDlg(); };
     $('tAbout').onclick = () => { this.startAudio(); this.audio.ui(); this.howToDlg(); };
     this.fsSync();
@@ -306,7 +323,9 @@ export const App = {
       dl.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => { diff = b.dataset.d; this.audio.ui(); dl.querySelectorAll('[data-d]').forEach((x) => x.classList.toggle('on', x.dataset.d === diff)); });
       dl.querySelector('#ncGo').onclick = () => {
         close();
+        const sp = this.profile && this.profile.space;
         this.profile = Rules.newProfile(diff);
+        if (sp) this.profile.space = sp; // space missions keep their record across campaigns
         this.save();
         this.audio.confirm();
         this.menus.deploy('m1');
@@ -347,6 +366,8 @@ export const App = {
         <span><b>Bottom bar</b>: each deployment shows its supply cost. AST, Zenith, FQ-44A, Tremor, Rockets, Jolt, Jam.</span>
         <span><b>AUTO</b> speed runs fast when quiet. <b>NEXT RAID</b> (N) skips ahead.</span>
         <span><b>Pace 1 to 5</b> on the briefing: faster enemies and faster deployment, more rewards.</span>
+        <span><b>Lasers and space systems</b>: tap SPACE on the bottom bar. Lasers, satellites, a cargo rocket, a salvage tug and a repair ship.</span>
+        <span><b>Space tab</b>: four hands-on missions. Fly a rocket, build a relay mesh, tow debris, rescue a crew. Press SYSTEMS to call in anything from the hangar.</span>
         <span><b>Keys</b>: Space pause · M map · Tab next hostile · F follow · R engage selected.</span>
       </div>
       <div class="row end"><button class="btn primary" type="button" data-close>Got it</button></div>`);
