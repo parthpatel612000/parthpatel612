@@ -46,13 +46,13 @@ export const Rules = {
   mkCost(P, tier) { return Math.round((P.cost[tier - 2] || 0) * 0.5 / 10) * 10; },
   loadoutProducts() { return KW.PRODUCTS.filter((P) => P.unit && P.slot > 0); },
   slotsOf(list) { return list.reduce((a, pid) => a + ((KW.PRODUCT[pid] && KW.PRODUCT[pid].slot) || 0), 0); },
-  // the whole arsenal deploys on every mission
-  defaultLoadout(p, def) { return [...new Set([...(def.forced || []), ...KW.ARSENAL])]; },
+  // everything the player has not switched off in the Systems list
+  defaultLoadout(p, def) { return KW.ARSENAL.filter((id) => KW.sysOn(p, id)); },
   simProfile(p) {
     const un = Object.assign({}, p.unlocked, { a700m: true });
     const skills = Object.assign({}, p.skills, { autonomy: 1 });
-    const owned = Object.assign({}, p.owned, { wisp: true, srm: true });
-    return { skills, mk: p.mk, owned, unlocked: un, model: p.model, flags: p.flags };
+    const owned = Object.assign({}, p.owned, { wisp: KW.sysOn(p, 'wisp'), srm: KW.sysOn(p, 'srm') });
+    return { skills, mk: p.mk, owned, unlocked: un, model: p.model, flags: p.flags, sysOff: (p.sysOff || []).slice() };
   },
   xpToNext: (lvl) => KW.xpToNext(lvl),
   skillCost() { return 1; },
@@ -366,7 +366,7 @@ export const App = {
         <span><b>Bottom bar</b>: each deployment shows its supply cost. AST, Zenith, FQ-44A, Tremor, Rockets, Jolt, Jam.</span>
         <span><b>AUTO</b> speed runs fast when quiet. <b>NEXT RAID</b> (N) skips ahead.</span>
         <span><b>Pace 1 to 5</b> on the briefing: faster enemies and faster deployment, more rewards.</span>
-        <span><b>Lasers and space systems</b>: tap SPACE on the bottom bar. Lasers, satellites, a cargo rocket, a salvage tug and a repair ship.</span>
+        <span><b>Systems</b>: before a mission, open the Systems list to choose what deploys, or keep All systems.</span>
         <span><b>Space tab</b>: four hands-on missions. Fly a rocket, build a relay mesh, tow debris, rescue a crew. Press SYSTEMS to call in anything from the hangar.</span>
         <span><b>Keys</b>: Space pause · M map · Tab next hostile · F follow · R engage selected.</span>
       </div>

@@ -1,5 +1,6 @@
 // Kill Web: between missions. Campaign map and commander, briefing and loadout, hangar and upgrades, debrief.
 import { esc, fmtN, icon, Rules } from './app.js';
+import { SysMenu } from './systems.js';
 
 const KW = window.KW;
 const $ = (id) => document.getElementById(id);
@@ -145,10 +146,11 @@ export class Menus {
       const i = Rules.idx(md.id), d = p.done[md.id];
       const replay = d && d.best === 'win';
       h += `<section class="panel card next" aria-label="Mission">
-        <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lbl" style="color:${replay ? 'var(--f)' : 'var(--amber)'}">${replay ? 'REPLAY' : 'NEXT'} · ACT ${md.act}${i === 8 ? ' · FINALE' : ''}</span><span class="mono dim" style="font-size:11px">full arsenal</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lbl" style="color:${replay ? 'var(--f)' : 'var(--amber)'}">${replay ? 'REPLAY' : 'NEXT'} · ACT ${md.act}${i === 8 ? ' · FINALE' : ''}</span></div>
         <h2>M${i + 1} · ${esc(md.name.toUpperCase())}</h2><span class="dim" style="font-size:12.5px;margin-top:-6px">${esc(md.place)}${md.night ? ' · night' : ''}${d && d.time ? ' · best ' + fmtT(d.time) : ''}</span>
         <span class="dim" style="font-size:13.5px">${esc(md.sum || '')}</span>
         ${this.paceLadder(d)}
+        ${SysMenu.html(p)}
         <div class="row"><button class="btn primary big" type="button" id="cDeploy" style="flex:1">${replay ? 'REPLAY' : 'DEPLOY'} · PACE ${p.pace || 1}</button>${sel ? '<button class="btn big" type="button" id="cBack">Recommended</button>' : ''}</div></section>`;
     } else {
       const e = Rules.ending(p);
@@ -174,6 +176,7 @@ export class Menus {
     h += '</section>';
     h += `<div class="row"><button class="btn" type="button" data-go="hangar" style="flex:1">Hangar and upgrades</button><button class="btn" type="button" data-go="title">Title</button></div>`;
     $('cmpSide').innerHTML = h;
+    SysMenu.shut(); SysMenu.bind($('cmpSide'), p, md);
     const dep = $('cDeploy'); if (dep) dep.onclick = () => { app.audio.confirm(); this.deploy(md.id); };
     $('cmpSide').querySelectorAll('[data-cpace]').forEach((b) => b.onclick = () => { app.audio.ui(); p.pace = +b.dataset.cpace; app.save(); this.renderSide(); });
     const bk = $('cBack'); if (bk) bk.onclick = () => { app.audio.ui(); this.selMission = null; this.renderSide(); };
@@ -197,6 +200,7 @@ export class Menus {
     p.loadouts[def.id] = lo; app.save();
     const { Mission } = await import('./mission.js');
     if (!this.mission) this.mission = new Mission(app);
+    SysMenu.shut();
     this.mission.start(def, lo, 'supervised');
   }
   briefing(mid) { return this.deploy(mid); }
@@ -297,8 +301,8 @@ export class Menus {
     app.show('hangar');
     if (pid) this.hgSel = pid;
     $('hgCredits').textContent = fmtN(p.credits);
-    $('hgProg').textContent = `${KW.PRODUCTS.length} systems · all of them on every mission, here and in space`;
-    const groups = [['Command', 'COMMAND'], ['Sense', 'SENSE'], ['Act', 'ACT'], ['Arsenal', 'ARSENAL'], ['Space', 'LASERS AND SPACE']];
+    $('hgProg').textContent = `${KW.FIELD.length + 1} campaign systems · ${KW.PRODUCTS.length - KW.FIELD.length - 1} more for space missions`;
+    const groups = [['Command', 'COMMAND'], ['Sense', 'SENSE'], ['Act', 'ACT'], ['Arsenal', 'ARSENAL'], ['Space', 'SPACE MISSIONS ONLY']];
     let h = '';
     for (const [cat, name] of groups) {
       h += `<span class="grp">${name}</span>`;
@@ -347,7 +351,7 @@ export class Menus {
         if (mk < 3) { const c = Rules.mkCost(P, mk + 1); h += `<button class="btn primary big" type="button" id="hgUp" ${p.credits >= c ? '' : 'disabled'}>UPGRADE TO MK ${['II', 'III'][mk - 1]} · ${fmtN(c)} CREDITS</button>`; if (p.credits < c) h += `<span class="dim" style="font-size:12px">You need ${fmtN(c - p.credits)} more credits. Missions and bonus objectives pay credits.</span>`; }
       }
       const xp = p.model[P.id] || 0, lv = KW.modelLevel(xp), nxt = KW.MODEL_XP[lv + 1];
-      if (P.cat !== 'Space' || P.beam) h += `<div style="display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between"><span class="lbl">SOFTWARE BUILD</span><span class="mono" style="font-size:13px;color:var(--teal)">v1.${lv}</span></div>
+      if (P.cat !== 'Space') h += `<div style="display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid var(--line)"><div style="display:flex;justify-content:space-between"><span class="lbl">SOFTWARE BUILD</span><span class="mono" style="font-size:13px;color:var(--teal)">v1.${lv}</span></div>
         <div class="builds">${Array.from({ length: 5 }, (_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('')}</div>
         <div style="display:flex;justify-content:space-between;font-size:11.5px" class="dim"><span class="mono">${xp}${nxt ? ' / ' + nxt : ''} model XP</span><span>${nxt ? 'v1.' + (lv + 1) + ' at ' + nxt : 'Latest build'}</span></div>
         <span class="dim" style="font-size:12px;line-height:1.4">Every engagement trains the autonomy model. ${P.beam ? 'Each build adds 5% to its burn rate.' : 'Each build adds 2.5% to its hit chance.'}</span></div>`;

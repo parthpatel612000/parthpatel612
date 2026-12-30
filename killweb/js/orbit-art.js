@@ -1,4 +1,4 @@
-// Kill Web: 3D models for the lasers, satellites, rocket and ships in the campaign and the hangar. Generic shapes of this game's own design,
+// Kill Web: 3D models for the laser truck on the battlefield, and for the space craft in the hangar. Generic shapes of this game's own design,
 // 1 unit = 1 m, nose along +x, y up, like the other battlefield models.
 import { THREE, ART, ART_FOR } from './world.js';
 
@@ -59,4 +59,4 @@ Object.assign(ART, {
     g.add(cyl(2.2, 1.4, 3.2, X.fire2, -5, -6.6, 0, 0, 0, 0, 16, true)); return { g, span: 34, px: 92 };
   },
 });
-Object.assign(ART_FOR, { sunbird: 'laser', swift: 'swift', lantern: 'lantern', halo: 'halo', gannet: 'gannet', magpie: 'magpie', halcyon: 'halcyon' });
+ART_FOR.sunbird = 'laser';

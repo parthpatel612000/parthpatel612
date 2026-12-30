@@ -1,12 +1,12 @@
 # Kill Web
 
-An unofficial fan-made command game in the browser: find tracks, identify them, pair the right shooter. Nine campaign missions and four hands-on space missions, five pace levels, all 22 systems from the start in both. Plays in landscape on desktop, tablet and phone. On phones and tablets it goes full screen on the first tap (switch it off in Settings); Install app on the title screen optionally adds it to the home screen.
+An unofficial fan-made command game in the browser: find tracks, identify them, pair the right shooter. Nine campaign missions and four hands-on space missions, five pace levels, every system available from the start. Plays in landscape on desktop, tablet and phone. On phones and tablets it goes full screen on the first tap (switch it off in Settings); Install app on the title screen optionally adds it to the home screen.
 
-## Lasers and space systems
+## Systems
 
-- Campaign: the SPACE group on the bottom bar calls in Sunbird (laser turret), Swift (laser escort ship), Lantern and Halo (satellites), Gannet (cargo rocket), Magpie (salvage tug) and Halcyon (repair ship).
-- Space tab: Liftoff, Constellation, Clean Sweep and Lifeline. SYSTEMS (Tab) calls in anything from the hangar, X takes the suggestion on screen. In orbit every system works on debris, weather, glitches, fuel and air.
-- One hangar: an upgrade counts in both games.
+- Campaign: 15 systems plus the command node. Before a mission, the Systems list on the campaign map or in the briefing picks which ones deploy; All systems is the default and the choice is saved. Sunbird is a truck-mounted laser that burns down small drones.
+- Space tab: Liftoff, Constellation, Clean Sweep and Lifeline. Six space craft (Swift, Lantern, Halo, Gannet, Magpie, Halcyon) fly only here. SYSTEMS (Tab) calls in anything from the hangar, X takes the suggestion on screen. In orbit every system works on debris, weather, glitches, fuel and air.
+- One hangar: an upgrade counts wherever the system is used.
 
 ## Legal
 
@@ -39,7 +39,8 @@ Saves live in each player's browser (localStorage).
 
 - `index.html`: the page and all styles
 - `js/`: game code (simulation, 3D world, HUD, menus)
-- `js/orbit.js`, `js/orbit-ui.js`, `js/orbit-art.js`: lasers, satellites, rocket and ships in the campaign
+- `js/systems.js`: the Systems list
+- `js/orbit.js`, `js/orbit-ui.js`, `js/orbit-art.js`: the laser, the space craft's hangar entries and their models
 - `js/space/`, `css/space.css`: the Space tab and its four missions
 - `assets/`: terrain textures, height maps and building layouts for the nine missions, and generated planet maps for the Space tab (`assets/space/`)
 - 3D rendering uses three.js 0.160 from the jsDelivr CDN; fonts come from Google Fonts
