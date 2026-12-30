@@ -597,6 +597,7 @@ export class Mission {
         drag = null; clearTimeout(lp);
         return;
       }
+      if (this.fpv.on) this.fpv.free = 4;
       drag = { x, y, x0: x, y0: y, btn: e.button, moved: false, g0: this.world.pickGround(x, y), t: performance.now(), touch: e.pointerType === 'touch' };
       if (drag.touch) lp = setTimeout(() => { if (drag && !drag.moved) { drag.long = true; this.rightClick(drag.x0, drag.y0); } }, 520);
     });

@@ -34,7 +34,7 @@ export class Fpv {
     const m = this.m, W = this.W, e = id != null ? this.sim.byId(id) : this.best(); if (!W || !W.ready || !m.started || !e || !e.alive || !EYE[e.type]) return false; if (this.ui.mode) m.setMode(null);
     if (!this.on) { const v = W.view; this.back = { dist: v.dist, yaw: v.yaw, pitch: v.pitch }; if (v.mode === 'map') W.setMode('3d'); v.mapK = 0; if (this.ir == null) this.ir = !!W.night; }
     this.on = true; this.id = this.last = e.id; this.shot = null; this.gone = 0; this.y = null; this.cut = 0.28; W.goal = null; this.ui.follow = null; const s = this.ui.sel != null ? this.sim.byId(this.ui.sel) : null; if (s && s.side === 'f') this.ui.sel = null;
-    const t = this.sel() || this.threats()[0], p = t && this.at(t); this.yaw = p ? Math.atan2(p[1] - e.y, p[0] - e.x) : e.vmax && e.hdg != null ? e.hdg : this.yaw != null && this.on2 ? this.yaw : -Math.PI / 2; this.pitch = (EYE[e.type][2] != null ? EYE[e.type][2] : 2) * D2R; this.lock = !!this.sel(); this.free = 0; this.fovG = 60; this.on2 = true; this.go = false; W.hide = e.id; W.eye = (dt, cam) => this.camera(dt, cam); W.heat(this.ir);
+    const t = this.sel() || this.threats()[0], p = t && this.at(t); this.yaw = p ? Math.atan2(p[1] - e.y, p[0] - e.x) : e.vmax && e.hdg != null ? e.hdg : this.yaw != null && this.on2 ? this.yaw : -Math.PI / 2; this.pitch = (EYE[e.type][2] != null ? EYE[e.type][2] : 2) * D2R; this.lock = !!this.sel(); this.free = 0; this.fovG = 60; this.on2 = true; this.go = this.come = false; W.hide = e.id; W.eye = (dt, cam) => this.camera(dt, cam); W.heat(this.ir);
     $('hud').classList.add('fpv'); this.tog(); if (!this.grove) this.grove = new Grove(W); this.grove.clear(); this.render(true); return true;
   }
   off(view = '3d') {
@@ -65,7 +65,7 @@ export class Fpv {
     this.go = !!(moves && K.w); if (this.go) { this.lock = false; this.free = 1; this.goT = (this.goT || 0) - dt; if (this.goT <= 0) { this.goT = 0.3; this.drive(); } } else this.goT = 0; if (moves && K.s && !this.held) { this.held = true; const err = this.sim.cmdMove(e, e.x, e.y); this.m.toast(err || 'Holding here'); } if (!K.s) this.held = false;
   }
   // go where the camera points
-  drive() { const e = this.unit(); if (!e) return; if (!e.vmax) { this.m.toast(`${e.name} does not move`); return; } const R = clamp(e.vmax * 110, 0.8, 9), err = this.sim.cmdMove(e, e.x + Math.cos(this.yaw) * R, e.y + Math.sin(this.yaw) * R); if (err && !(this.errT > 0)) { this.errT = 2.5; this.m.toast(err); this.m.app.audio.error(); } }
+  drive() { const e = this.unit(); if (!e) return; if (!e.vmax) { this.m.toast(`${e.name} does not move`); return; } const R = clamp(e.vmax * 110, 0.8, 9), err = this.sim.cmdMove(e, e.x + Math.cos(this.yaw) * R, e.y + Math.sin(this.yaw) * R); this.come = !err; if (err && !(this.errT > 0)) { this.errT = 2.5; this.m.toast(err); this.m.app.audio.error(); } }
   // the selected track, or whatever is nearest the middle of the picture
   aim() {
     const s = this.sel(); if (s) return s; const W = this.W, cx = W.sizeW / 2, cy = W.sizeH / 2, R = W.sizeH * 0.3; let b = null, d0 = R; for (const r of W.recs) { const a = affOf(r.e); if (r.e.side === 'f' || !r.on || a === 'n') continue; const d = hyp(r.sx - cx, r.sy - cy) * (a === 'h' ? 0.7 : 1); if (d < d0) { d0 = d; b = r.e; } } return b;
@@ -95,8 +95,9 @@ export class Fpv {
       const e = this.unit(); if (!e || !e.alive) { if (!this.gone) { this.gone = 1.3; this.word = 'SIGNAL LOST'; } [x, y, h] = this.pos || [0, 0, 100]; } else {
         x = e._px != null ? lerp(e._px, e.x, al) : e.x; y = e._py != null ? lerp(e._py, e.y, al) : e.y; const air = e.band > 0, up = EYE[e.type][0], h0 = air ? W.surfaceAt(x, y) + W.altOf(e) : W.meshAt(x, y) + up; this.y = this.y == null || !air ? h0 : damp(this.y, h0, 1.6, dt); h = Math.max(this.y, W.meshAt(x, y) + (air ? 25 : 1.6)); this.pos = [x, y, h];
         const o = W.objs.get(e.id); if (air && o) { roll = -o.bank * 0.7; shake = 0.0011; } else if (e.vmax && e.mv && e.mv.mode === 'goto') { h += Math.abs(Math.sin(this.T * (e.type === 'team' ? 5.2 : 3.1))) * (e.type === 'team' ? 0.12 : 0.05); } else roll = Math.sin(this.T * 0.7) * 0.0016;
-        // turn with the vehicle while nobody is looking around
-        if (e.vmax && e.hdg != null) { const d = this.hd == null || this.hid !== e.id ? 0 : wrap(e.hdg - this.hd); if (!this.go && !this.lock) this.yaw += d; this.hd = e.hdg; this.hid = e.id; if (air && !this.lock && !this.free && !this.go && !(this.m.keys.a || this.m.keys.d)) { this.yaw += wrap(e.hdg - this.yaw) * (1 - Math.exp(-0.9 * dt)); this.pitch = damp(this.pitch, (EYE[e.type][2] || 0) * D2R, 0.9, dt); } }
+        // turn with the vehicle, but keep the picture steady while the player looks around, and after "go where I look" until the vehicle has come round to that spot
+        if (this.come) { const v = e.mv || {}, q = [v.tx - e.x, v.ty - e.y]; this.come = v.mode === 'goto' && hyp(...q) > 0.25 && Math.abs(wrap(Math.atan2(q[1], q[0]) - e.hdg)) > 0.12; }
+        if (e.vmax && e.hdg != null) { const d = this.hd == null || this.hid !== e.id ? 0 : wrap(e.hdg - this.hd); if (!this.go && !this.lock && !this.free && !this.come) this.yaw += d; this.hd = e.hdg; this.hid = e.id; if (air && !this.lock && !this.free && !this.go && !this.come && !(this.m.keys.a || this.m.keys.d)) { this.yaw += wrap(e.hdg - this.yaw) * (1 - Math.exp(-0.9 * dt)); this.pitch = damp(this.pitch, (EYE[e.type][2] || 0) * D2R, 0.9, dt); } }
         const burn = e.burn && e.burn[0] && !this.lock && !this.free ? sim.byId(e.burn[0].id) : null, t = this.lock ? this.sel() : burn && burn.alive ? burn : null; if (t) { const q = this.at(t), d = hyp(q[0] - x, q[1] - y) * 1000, th = W.surfaceAt(...q) + W.altOf(t); this.yaw += wrap(Math.atan2(q[1] - y, q[0] - x) - this.yaw) * (1 - Math.exp(-5 * dt)); this.pitch = damp(this.pitch, clamp(Math.atan2(th - h, Math.max(1, d)), -1.3, 1.2), 5, dt); }
       }
     }
